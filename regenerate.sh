@@ -7,36 +7,8 @@ cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")"
 # Byte-wise text processing and file name order
 export LC_ALL=C
 
-# Synthesize csources.patch (applied by bearssl/abi/csources.nim)
-if ! git -C bearssl/csources diff --quiet; then
-  echo "Clean bearssl/csources changes before re-generating!"
-  exit 1
-fi
-perl -0777 -pi -e '
-  # undefined-behavior: call to function through pointer to incorrect function type
-  s{^(const br_\w+_class \w+ = \{.*?^\};)}{
-    my ($vtable, $wrappers) = ($1, "");
-    $vtable =~ s{\(([^()]+?)\s*\(\*\)\(([^()]*)\)\)\s*&(\w+)}{
-      my ($ret, $fn, @types) = ($1, $3, split /,/, $2);
-      my @args = map { "a$_" } 0 .. $#types;
-      my $decl = join ",", map { "$types[$_] $args[$_]" } 0 .. $#types;
-      my $call = "$fn((void *)" . join(", ", @args) . ")";
-      $wrappers .= "static $ret\n${fn}_wrapper($decl)\n{\n\t"
-        . ($ret eq "void" ? "" : "return ") . "$call;\n}\n\n";
-      "&${fn}_wrapper";
-    }ge;
-    $vtable =~ /\(\*\)/ and die "$ARGV: unhandled cast\n";
-    $wrappers . $vtable;
-  }gmse;
-
-  # undefined-behavior: member access within misaligned address
-  s/\(\(br_union_u(\d+) \*\)dst\)->u = x;/uint$1_t v = x;\n\tmemcpy(dst, &v, sizeof v);/g;
-  s/return \(\(const br_union_u(\d+) \*\)src\)->u;/uint$1_t v;\n\tmemcpy(&v, src, sizeof v);\n\treturn v;/g;
-' bearssl/csources/src/inner.h bearssl/csources/src/*/*.c
-echo "/* nim-bearssl patches applied - 2026-09-24 - $(git -C bearssl/csources rev-parse HEAD) */" >> bearssl/csources/src/inner.h
-git -C bearssl/csources diff > bearssl/csources.patch
-git -C bearssl/csources checkout -- .
-
+# The sources are used unpatched: the BearSSL fork has the vtable wrappers and
+# the `memcpy` of misaligned unions itself (zystem/BearSSL 36bfe17)
 mkdir -p gen
 cp bearssl/csources/inc/*.h gen
 
@@ -441,6 +413,10 @@ $PRAGMAS
 {.compile: bearSrcPath & "ssl/ssl_ccert_single_rsa.c".}
 {.compile: bearSrcPath & "ssl/ssl_hs_server.c".}
 {.compile: bearSrcPath & "ssl/ssl_scert_single_rsa.c".}
+{.compile: bearSrcPath & "ssl/ssl_rec13_chapol.c".}
+{.compile: bearSrcPath & "ssl/ssl_rec13_gcm.c".}
+{.compile: bearSrcPath & "ssl/ssl_tls13_hs.c".}
+{.compile: bearSrcPath & "ssl/ssl_tls13_ks.c".}
 
 EOF
 

@@ -13,6 +13,10 @@ import
 {.compile: bearSrcPath & "ssl/ssl_ccert_single_rsa.c".}
 {.compile: bearSrcPath & "ssl/ssl_hs_server.c".}
 {.compile: bearSrcPath & "ssl/ssl_scert_single_rsa.c".}
+{.compile: bearSrcPath & "ssl/ssl_rec13_chapol.c".}
+{.compile: bearSrcPath & "ssl/ssl_rec13_gcm.c".}
+{.compile: bearSrcPath & "ssl/ssl_tls13_hs.c".}
+{.compile: bearSrcPath & "ssl/ssl_tls13_ks.c".}
 
 type
   ConstPtrConstPtrSslrecInClass* {.importc: "const br_sslrec_in_class *const *", header: "bearssl_ssl.h", bycopy.} = pointer
