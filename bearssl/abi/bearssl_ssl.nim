@@ -17,6 +17,10 @@ import
 {.compile: bearSrcPath & "ssl/ssl_rec13_gcm.c".}
 {.compile: bearSrcPath & "ssl/ssl_tls13_hs.c".}
 {.compile: bearSrcPath & "ssl/ssl_tls13_ks.c".}
+{.compile: bearSrcPath & "ssl/ssl_engine_mlkem.c".}
+# ML-KEM-768 for X25519MLKEM768: mlkem768.c includes src/pq/mlkem-native/ as one
+# unit; those files are never compiled on their own
+{.compile: bearSrcPath & "pq/mlkem768.c".}
 
 type
   ConstPtrConstPtrSslrecInClass* {.importc: "const br_sslrec_in_class *const *", header: "bearssl_ssl.h", bycopy.} = pointer
