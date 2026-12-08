@@ -1,0 +1,12 @@
+# The version of this fork for each BearSSL commit it carries in bearssl/csources (zystem/BearSSL).
+#
+# nimble sums only the files that `git ls-files` lists, and a submodule is not one of them: a
+# commit that moves bearssl/csources and nothing else gives a package that nimble takes for the
+# one it already has, and it keeps the old C sources. Nim then picks among installed packages by
+# version alone (the first one found when two are equal). So every move of bearssl/csources adds a
+# line here with a higher version, and `version` in bearssl.nimble is set to it;
+# tests/test_csources_version.nim fails until both are done.
+#
+# version   BearSSL commit
+0.3.1       36bfe1768467e360af54d1814df68ec02409aa49
+0.3.1.1     9e06e873fd5494d9474831ff07f6481017054991
