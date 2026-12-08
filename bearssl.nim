@@ -9,13 +9,13 @@
 
 import
   ./bearssl/[
-    aead, blockx, brssl, ec, errors, hash, hmac, kdf, pem, prf, rand, rsa,
-    ssl, x509],
+    aead, blockx, brssl, ec, errors, hash, hmac, kdf, kem, pem, prf, rand, rsa,
+    ssl, tls13, x509],
   ./bearssl/abi/config
 
 export
-  aead, blockx, brssl, ec, errors, hash, hmac, kdf, pem, prf, rand, rsa,
-  ssl, x509,
+  aead, blockx, brssl, ec, errors, hash, hmac, kdf, kem, pem, prf, rand, rsa,
+  ssl, tls13, x509,
   config
 
 {.used.}

@@ -4,7 +4,7 @@ import
   test_ec,
   test_hash,
   test_import,
-  test_mlkem,
   test_pem,
   test_rand,
-  test_rsa
+  test_rsa,
+  test_tls13
