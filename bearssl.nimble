@@ -42,7 +42,13 @@ task test, "Run all tests":
 task test_asan, "Run all tests with ASAN":
   if platform != "x86":
     # https://clang.llvm.org/docs/AddressSanitizer.html
-    putEnv("ASAN_OPTIONS", "detect_leaks=0:detect_stack_use_after_return=1")
+    # LeakSanitizer is on where ASan has it (Linux): a leak fails the run. Apple's ASan has no
+    # LeakSanitizer and stops when asked for it, so there the run says that leaks were not checked.
+    when defined(linux):
+      putEnv("ASAN_OPTIONS", "detect_leaks=1:detect_stack_use_after_return=1")
+    else:
+      echo "test_asan: leaks are not checked on this system (no LeakSanitizer); the Linux run checks them"
+      putEnv("ASAN_OPTIONS", "detect_stack_use_after_return=1")
     # https://clang.llvm.org/docs/UndefinedBehaviorSanitizer.html
     putEnv("UBSAN_OPTIONS", "print_stacktrace=1")
     let asanArgs =
