@@ -1,7 +1,7 @@
 mode = ScriptMode.Verbose
 
 packageName   = "bearssl"
-version       = "0.3.1"
+version       = "0.3.1.2"
 author        = "Status Research & Development GmbH"
 description   = "BearSSL wrapper"
 license       = "MIT or Apache License 2.0"
@@ -21,6 +21,7 @@ let testArguments = [
 ]
 
 from std/os import quoteShell
+from std/strutils import join, replace
 
 let cfg =
   " --styleCheck:usages --styleCheck:error" &
@@ -31,13 +32,27 @@ let cfg =
 proc build(args, path: string) =
   exec nimc & " " & lang & " " & cfg & " " & flags & " " & args & " " & path
 
-proc run(args, path: string) =
-  build args & " -r", path
+# Each run writes its results as JUnit XML (unittest2's --xml) to build/junit/; tools/check_junit
+# reads them with an XML parser, so a run that ended early (no file, or one not closed) fails even
+# when its exit code was 0.
+var junitFiles: seq[string]
+
+proc runXml(args, path, tag: string) =
+  mkDir("build/junit")
+  let xml = "build/junit/" & tag & ".xml"
+  rmFile(xml)
+  junitFiles.add xml
+  build args & " -r", path & " " & quoteShell("--xml:" & xml)
+
+proc checkJunit() =
+  build "-r", "tools/check_junit " & junitFiles.join(" ")
+  junitFiles.setLen(0)
 
 task test, "Run all tests":
   for args in testArguments:
-    run args & " --mm:refc", "tests/test_all"
-    run args & " --mm:orc", "tests/test_all"
+    for mm in ["refc", "orc"]:
+      runXml args & " --mm:" & mm, "tests/test_all", "test_all-" & args.replace("-d:", "") & "-" & mm
+  checkJunit()
 
 task test_asan, "Run all tests with ASAN":
   if platform != "x86":
@@ -53,4 +68,5 @@ task test_asan, "Run all tests with ASAN":
       " --passC:-fno-sanitize-merge" &
       " --passC:-fno-omit-frame-pointer"
     for args in testArguments:
-      run args & asanArgs, "tests/test_all"
+      runXml args & asanArgs, "tests/test_all", "test_all-asan-" & args.replace("-d:", "")
+    checkJunit()
