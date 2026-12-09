@@ -17,6 +17,214 @@ import
 {.compile: bearSrcPath & "ssl/ssl_tls13_hs.c".}
 {.compile: bearSrcPath & "ssl/ssl_engine_mlkem.c".}
 
+const
+  SSL_BUFSIZE_INPUT* = (16384 + 325)
+  SSL_BUFSIZE_OUTPUT* = (16384 + 85)
+  SSL_BUFSIZE_MONO* = SSL_BUFSIZE_INPUT
+  SSL_BUFSIZE_BIDI* = (SSL_BUFSIZE_INPUT + SSL_BUFSIZE_OUTPUT)
+  SSL30* = 0x0300
+  TLS10* = 0x0301
+  TLS11* = 0x0302
+  TLS12* = 0x0303
+  TLS13* = 0x0304
+  ERR_OK* = 0
+  ERR_BAD_PARAM* = 1
+  ERR_BAD_STATE* = 2
+  ERR_UNSUPPORTED_VERSION* = 3
+  ERR_BAD_VERSION* = 4
+  ERR_BAD_LENGTH* = 5
+  ERR_TOO_LARGE* = 6
+  ERR_BAD_MAC* = 7
+  ERR_NO_RANDOM* = 8
+  ERR_UNKNOWN_TYPE* = 9
+  ERR_UNEXPECTED* = 10
+  ERR_BAD_CCS* = 12
+  ERR_BAD_ALERT* = 13
+  ERR_BAD_HANDSHAKE* = 14
+  ERR_OVERSIZED_ID* = 15
+  ERR_BAD_CIPHER_SUITE* = 16
+  ERR_BAD_COMPRESSION* = 17
+  ERR_BAD_FRAGLEN* = 18
+  ERR_BAD_SECRENEG* = 19
+  ERR_EXTRA_EXTENSION* = 20
+  ERR_BAD_SNI* = 21
+  ERR_BAD_HELLO_DONE* = 22
+  ERR_LIMIT_EXCEEDED* = 23
+  ERR_BAD_FINISHED* = 24
+  ERR_RESUME_MISMATCH* = 25
+  ERR_INVALID_ALGORITHM* = 26
+  ERR_BAD_SIGNATURE* = 27
+  ERR_WRONG_KEY_USAGE* = 28
+  ERR_NO_CLIENT_AUTH* = 29
+  ERR_IO* = 31
+  ERR_KEY_LIMIT* = 32
+  ERR_RECV_FATAL_ALERT* = 256
+  ERR_SEND_FATAL_ALERT* = 512
+  TLS13_MAX_TICKET* = 512
+  MAX_CIPHER_SUITES* = 48
+  OPT_ENFORCE_SERVER_PREFERENCES* = (cast[uint32](1) shl 0)
+  OPT_NO_RENEGOTIATION* = (cast[uint32](1) shl 1)
+  OPT_TOLERATE_NO_CLIENT_AUTH* = (cast[uint32](1) shl 2)
+  OPT_FAIL_ON_ALPN_MISMATCH* = (cast[uint32](1) shl 3)
+  SSL_TLS13_MLKEM768_WORK_LEN* = (1216 + 2400 + MLKEM768_WORK_LEN)
+  SSL_CLOSED* = 0x0001
+  SSL_SENDREC* = 0x0002
+  SSL_RECVREC* = 0x0004
+  SSL_SENDAPP* = 0x0008
+  SSL_RECVAPP* = 0x0010
+  AUTH_ECDH* = 0
+  AUTH_RSA* = 1
+  AUTH_ECDSA* = 3
+  SSLKEYX_RSA* = 0
+  SSLKEYX_ECDHE_RSA* = 1
+  SSLKEYX_ECDHE_ECDSA* = 2
+  SSLKEYX_ECDH_RSA* = 3
+  SSLKEYX_ECDH_ECDSA* = 4
+  SSLENC_3DES_CBC* = 0
+  SSLENC_AES128_CBC* = 1
+  SSLENC_AES256_CBC* = 2
+  SSLENC_AES128_GCM* = 3
+  SSLENC_AES256_GCM* = 4
+  SSLENC_CHACHA20* = 5
+  SSLMAC_AEAD* = 0
+  SSLMAC_SHA1* = sha1ID
+  SSLMAC_SHA256* = sha256ID
+  SSLMAC_SHA384* = sha384ID
+  SSLPRF_SHA256* = sha256ID
+  SSLPRF_SHA384* = sha384ID
+  TLS_NULL_WITH_NULL_NULL* = 0x0000
+  TLS_RSA_WITH_NULL_MD5* = 0x0001
+  TLS_RSA_WITH_NULL_SHA* = 0x0002
+  TLS_RSA_WITH_NULL_SHA256* = 0x003B
+  TLS_RSA_WITH_RC4_128_MD5* = 0x0004
+  TLS_RSA_WITH_RC4_128_SHA* = 0x0005
+  TLS_RSA_WITH_3DES_EDE_CBC_SHA* = 0x000A
+  TLS_RSA_WITH_AES_128_CBC_SHA* = 0x002F
+  TLS_RSA_WITH_AES_256_CBC_SHA* = 0x0035
+  TLS_RSA_WITH_AES_128_CBC_SHA256* = 0x003C
+  TLS_RSA_WITH_AES_256_CBC_SHA256* = 0x003D
+  TLS_DH_DSS_WITH_3DES_EDE_CBC_SHA* = 0x000D
+  TLS_DH_RSA_WITH_3DES_EDE_CBC_SHA* = 0x0010
+  TLS_DHE_DSS_WITH_3DES_EDE_CBC_SHA* = 0x0013
+  TLS_DHE_RSA_WITH_3DES_EDE_CBC_SHA* = 0x0016
+  TLS_DH_DSS_WITH_AES_128_CBC_SHA* = 0x0030
+  TLS_DH_RSA_WITH_AES_128_CBC_SHA* = 0x0031
+  TLS_DHE_DSS_WITH_AES_128_CBC_SHA* = 0x0032
+  TLS_DHE_RSA_WITH_AES_128_CBC_SHA* = 0x0033
+  TLS_DH_DSS_WITH_AES_256_CBC_SHA* = 0x0036
+  TLS_DH_RSA_WITH_AES_256_CBC_SHA* = 0x0037
+  TLS_DHE_DSS_WITH_AES_256_CBC_SHA* = 0x0038
+  TLS_DHE_RSA_WITH_AES_256_CBC_SHA* = 0x0039
+  TLS_DH_DSS_WITH_AES_128_CBC_SHA256* = 0x003E
+  TLS_DH_RSA_WITH_AES_128_CBC_SHA256* = 0x003F
+  TLS_DHE_DSS_WITH_AES_128_CBC_SHA256* = 0x0040
+  TLS_DHE_RSA_WITH_AES_128_CBC_SHA256* = 0x0067
+  TLS_DH_DSS_WITH_AES_256_CBC_SHA256* = 0x0068
+  TLS_DH_RSA_WITH_AES_256_CBC_SHA256* = 0x0069
+  TLS_DHE_DSS_WITH_AES_256_CBC_SHA256* = 0x006A
+  TLS_DHE_RSA_WITH_AES_256_CBC_SHA256* = 0x006B
+  TLS_DH_anonWITH_RC4128MD5* = 0x0018
+  TLS_DH_anonWITH_3DES_EDE_CBC_SHA* = 0x001B
+  TLS_DH_anonWITH_AES_128CBC_SHA* = 0x0034
+  TLS_DH_anonWITH_AES_256CBC_SHA* = 0x003A
+  TLS_DH_anonWITH_AES_128CBC_SHA256* = 0x006C
+  TLS_DH_anonWITH_AES_256CBC_SHA256* = 0x006D
+  TLS_ECDH_ECDSA_WITH_NULL_SHA* = 0xC001
+  TLS_ECDH_ECDSA_WITH_RC4_128_SHA* = 0xC002
+  TLS_ECDH_ECDSA_WITH_3DES_EDE_CBC_SHA* = 0xC003
+  TLS_ECDH_ECDSA_WITH_AES_128_CBC_SHA* = 0xC004
+  TLS_ECDH_ECDSA_WITH_AES_256_CBC_SHA* = 0xC005
+  TLS_ECDHE_ECDSA_WITH_NULL_SHA* = 0xC006
+  TLS_ECDHE_ECDSA_WITH_RC4_128_SHA* = 0xC007
+  TLS_ECDHE_ECDSA_WITH_3DES_EDE_CBC_SHA* = 0xC008
+  TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA* = 0xC009
+  TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA* = 0xC00A
+  TLS_ECDH_RSA_WITH_NULL_SHA* = 0xC00B
+  TLS_ECDH_RSA_WITH_RC4_128_SHA* = 0xC00C
+  TLS_ECDH_RSA_WITH_3DES_EDE_CBC_SHA* = 0xC00D
+  TLS_ECDH_RSA_WITH_AES_128_CBC_SHA* = 0xC00E
+  TLS_ECDH_RSA_WITH_AES_256_CBC_SHA* = 0xC00F
+  TLS_ECDHE_RSA_WITH_NULL_SHA* = 0xC010
+  TLS_ECDHE_RSA_WITH_RC4_128_SHA* = 0xC011
+  TLS_ECDHE_RSA_WITH_3DES_EDE_CBC_SHA* = 0xC012
+  TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA* = 0xC013
+  TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA* = 0xC014
+  TLS_ECDH_anonWITH_NULL_SHA* = 0xC015
+  TLS_ECDH_anonWITH_RC4128SHA* = 0xC016
+  TLS_ECDH_anonWITH_3DES_EDE_CBC_SHA* = 0xC017
+  TLS_ECDH_anonWITH_AES_128CBC_SHA* = 0xC018
+  TLS_ECDH_anonWITH_AES_256CBC_SHA* = 0xC019
+  TLS_RSA_WITH_AES_128_GCM_SHA256* = 0x009C
+  TLS_RSA_WITH_AES_256_GCM_SHA384* = 0x009D
+  TLS_DHE_RSA_WITH_AES_128_GCM_SHA256* = 0x009E
+  TLS_DHE_RSA_WITH_AES_256_GCM_SHA384* = 0x009F
+  TLS_DH_RSA_WITH_AES_128_GCM_SHA256* = 0x00A0
+  TLS_DH_RSA_WITH_AES_256_GCM_SHA384* = 0x00A1
+  TLS_DHE_DSS_WITH_AES_128_GCM_SHA256* = 0x00A2
+  TLS_DHE_DSS_WITH_AES_256_GCM_SHA384* = 0x00A3
+  TLS_DH_DSS_WITH_AES_128_GCM_SHA256* = 0x00A4
+  TLS_DH_DSS_WITH_AES_256_GCM_SHA384* = 0x00A5
+  TLS_DH_anonWITH_AES_128GCM_SHA256* = 0x00A6
+  TLS_DH_anonWITH_AES_256GCM_SHA384* = 0x00A7
+  TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256* = 0xC023
+  TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384* = 0xC024
+  TLS_ECDH_ECDSA_WITH_AES_128_CBC_SHA256* = 0xC025
+  TLS_ECDH_ECDSA_WITH_AES_256_CBC_SHA384* = 0xC026
+  TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256* = 0xC027
+  TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384* = 0xC028
+  TLS_ECDH_RSA_WITH_AES_128_CBC_SHA256* = 0xC029
+  TLS_ECDH_RSA_WITH_AES_256_CBC_SHA384* = 0xC02A
+  TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256* = 0xC02B
+  TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384* = 0xC02C
+  TLS_ECDH_ECDSA_WITH_AES_128_GCM_SHA256* = 0xC02D
+  TLS_ECDH_ECDSA_WITH_AES_256_GCM_SHA384* = 0xC02E
+  TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256* = 0xC02F
+  TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384* = 0xC030
+  TLS_ECDH_RSA_WITH_AES_128_GCM_SHA256* = 0xC031
+  TLS_ECDH_RSA_WITH_AES_256_GCM_SHA384* = 0xC032
+  TLS_RSA_WITH_AES_128_CCM* = 0xC09C
+  TLS_RSA_WITH_AES_256_CCM* = 0xC09D
+  TLS_RSA_WITH_AES_128_CCM_8* = 0xC0A0
+  TLS_RSA_WITH_AES_256_CCM_8* = 0xC0A1
+  TLS_ECDHE_ECDSA_WITH_AES_128_CCM* = 0xC0AC
+  TLS_ECDHE_ECDSA_WITH_AES_256_CCM* = 0xC0AD
+  TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8* = 0xC0AE
+  TLS_ECDHE_ECDSA_WITH_AES_256_CCM_8* = 0xC0AF
+  TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256* = 0xCCA8
+  TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256* = 0xCCA9
+  TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256* = 0xCCAA
+  TLS_PSK_WITH_CHACHA20_POLY1305_SHA256* = 0xCCAB
+  TLS_ECDHE_PSK_WITH_CHACHA20_POLY1305_SHA256* = 0xCCAC
+  TLS_DHE_PSK_WITH_CHACHA20_POLY1305_SHA256* = 0xCCAD
+  TLS_RSA_PSK_WITH_CHACHA20_POLY1305_SHA256* = 0xCCAE
+  TLS13_AES_128_GCM_SHA256* = 0x1301
+  TLS13_AES_256_GCM_SHA384* = 0x1302
+  TLS13_CHACHA20_POLY1305_SHA256* = 0x1303
+  TLS_FALLBACK_SCSV* = 0x5600
+  ALERT_CLOSE_NOTIFY* = 0
+  ALERT_UNEXPECTED_MESSAGE* = 10
+  ALERT_BAD_RECORD_MAC* = 20
+  ALERT_RECORD_OVERFLOW* = 22
+  ALERT_DECOMPRESSION_FAILURE* = 30
+  ALERT_HANDSHAKE_FAILURE* = 40
+  ALERT_BAD_CERTIFICATE* = 42
+  ALERT_UNSUPPORTED_CERTIFICATE* = 43
+  ALERT_CERTIFICATE_REVOKED* = 44
+  ALERT_CERTIFICATE_EXPIRED* = 45
+  ALERT_CERTIFICATE_UNKNOWN* = 46
+  ALERT_ILLEGAL_PARAMETER* = 47
+  ALERT_UNKNOWN_CA* = 48
+  ALERT_ACCESS_DENIED* = 49
+  ALERT_DECODE_ERROR* = 50
+  ALERT_DECRYPT_ERROR* = 51
+  ALERT_PROTOCOL_VERSION* = 70
+  ALERT_INSUFFICIENT_SECURITY* = 71
+  ALERT_INTERNAL_ERROR* = 80
+  ALERT_USER_CANCELED* = 90
+  ALERT_NO_RENEGOTIATION* = 100
+  ALERT_UNSUPPORTED_EXTENSION* = 110
+  ALERT_NO_APPLICATION_PROTOCOL* = 120
+
 type
   ConstPtrConstPtrSslrecInClass* {.importc: "const br_sslrec_in_class *const *", header: "bearssl_ssl.h", bycopy.} = pointer
   ConstPtrConstPtrSslrecOutClass* {.importc: "const br_sslrec_out_class *const *", header: "bearssl_ssl.h", bycopy.} = pointer
@@ -38,244 +246,47 @@ type
   ConstPtrSslSessionParameters* {.importc: "const br_ssl_session_parameters *", header: "bearssl_ssl.h", bycopy.} = pointer
   ProtocolNamesPointerConst* {.importc: "const char **", header: "bearssl_ssl.h", bycopy.} = pointer
 
-const
-  SSL_BUFSIZE_INPUT* = (16384 + 325)
-
-
-const
-  SSL_BUFSIZE_OUTPUT* = (16384 + 85)
-
-
-const
-  SSL_BUFSIZE_MONO* = SSL_BUFSIZE_INPUT
-
-
-const
-  SSL_BUFSIZE_BIDI* = (SSL_BUFSIZE_INPUT + SSL_BUFSIZE_OUTPUT)
-
-
-const
-  SSL30* = 0x0300
-
-
-const
-  TLS10* = 0x0301
-
-
-const
-  TLS11* = 0x0302
-
-
-const
-  TLS12* = 0x0303
-
-
-const
-  TLS13* = 0x0304
-
-
-const
-  ERR_OK* = 0
-
-
-const
-  ERR_BAD_PARAM* = 1
-
-
-const
-  ERR_BAD_STATE* = 2
-
-
-const
-  ERR_UNSUPPORTED_VERSION* = 3
-
-
-const
-  ERR_BAD_VERSION* = 4
-
-
-const
-  ERR_BAD_LENGTH* = 5
-
-
-const
-  ERR_TOO_LARGE* = 6
-
-
-const
-  ERR_BAD_MAC* = 7
-
-
-const
-  ERR_NO_RANDOM* = 8
-
-
-const
-  ERR_UNKNOWN_TYPE* = 9
-
-
-const
-  ERR_UNEXPECTED* = 10
-
-
-const
-  ERR_BAD_CCS* = 12
-
-
-const
-  ERR_BAD_ALERT* = 13
-
-
-const
-  ERR_BAD_HANDSHAKE* = 14
-
-
-const
-  ERR_OVERSIZED_ID* = 15
-
-
-const
-  ERR_BAD_CIPHER_SUITE* = 16
-
-
-const
-  ERR_BAD_COMPRESSION* = 17
-
-
-const
-  ERR_BAD_FRAGLEN* = 18
-
-
-const
-  ERR_BAD_SECRENEG* = 19
-
-
-const
-  ERR_EXTRA_EXTENSION* = 20
-
-
-const
-  ERR_BAD_SNI* = 21
-
-
-const
-  ERR_BAD_HELLO_DONE* = 22
-
-
-const
-  ERR_LIMIT_EXCEEDED* = 23
-
-
-const
-  ERR_BAD_FINISHED* = 24
-
-
-const
-  ERR_RESUME_MISMATCH* = 25
-
-
-const
-  ERR_INVALID_ALGORITHM* = 26
-
-
-const
-  ERR_BAD_SIGNATURE* = 27
-
-
-const
-  ERR_WRONG_KEY_USAGE* = 28
-
-
-const
-  ERR_NO_CLIENT_AUTH* = 29
-
-
-const
-  ERR_IO* = 31
-
-
-const
-  ERR_KEY_LIMIT* = 32
-
-
-const
-  ERR_RECV_FATAL_ALERT* = 256
-
-
-const
-  ERR_SEND_FATAL_ALERT* = 512
-
-
-type
   SslrecInClass* {.importc: "br_sslrec_in_class", header: "bearssl_ssl.h", bycopy.} = object
     contextSize* {.importc: "context_size".}: csize_t
-    checkLength* {.importc: "check_length".}: proc (
-        ctx: ConstPtrConstPtrSslrecInClass; recordLen: csize_t): cint {.importcFunc.}
-    decrypt* {.importc: "decrypt".}: proc (ctx: ConstPtrPtrSslrecInClass;
-                                       recordType: cint; version: cuint;
-                                       payload: pointer; len: var csize_t): ptr byte {.
-        importcFunc.}
+    checkLength* {.importc: "check_length".}: proc (ctx: ConstPtrConstPtrSslrecInClass;
+        recordLen: csize_t): cint {.importcFunc.}
+    decrypt* {.importc: "decrypt".}: proc (ctx: ConstPtrPtrSslrecInClass; recordType: cint;
+        version: cuint; payload: pointer; len: var csize_t): ptr byte {.importcFunc.}
 
-
-
-type
   SslrecOutClass* {.importc: "br_sslrec_out_class", header: "bearssl_ssl.h", bycopy.} = object
     contextSize* {.importc: "context_size".}: csize_t
-    maxPlaintext* {.importc: "max_plaintext".}: proc (
-        ctx: ConstPtrConstPtrSslrecOutClass; start: ptr csize_t; `end`: ptr csize_t) {.
-        importcFunc.}
-    encrypt* {.importc: "encrypt".}: proc (ctx: ConstPtrPtrSslrecOutClass;
-                                       recordType: cint; version: cuint;
-                                       plaintext: pointer; len: var csize_t): ptr byte {.
-        importcFunc.}
+    maxPlaintext* {.importc: "max_plaintext".}: proc (ctx: ConstPtrConstPtrSslrecOutClass;
+        start: ptr csize_t; `end`: ptr csize_t) {.importcFunc.}
+    encrypt* {.importc: "encrypt".}: proc (ctx: ConstPtrPtrSslrecOutClass; recordType: cint;
+        version: cuint; plaintext: pointer; len: var csize_t): ptr byte {.importcFunc.}
 
-
-
-type
-  SslrecOutClearContext* {.importc: "br_sslrec_out_clear_context",
-                          header: "bearssl_ssl.h", bycopy.} = object
+  SslrecOutClearContext* {.importc: "br_sslrec_out_clear_context", header: "bearssl_ssl.h",
+      bycopy.} = object
     vtable* {.importc: "vtable".}: ptr SslrecOutClass
 
-
-
-var sslrecOutClearVtable* {.importc: "br_sslrec_out_clear_vtable", header: "bearssl_ssl.h".}: SslrecOutClass
-
-
-type
-  SslrecInCbcClass* {.importc: "br_sslrec_in_cbc_class", header: "bearssl_ssl.h",
-                     bycopy.} = object
+  SslrecInCbcClass* {.importc: "br_sslrec_in_cbc_class", header: "bearssl_ssl.h", bycopy.} = object
     inner* {.importc: "inner".}: SslrecInClass
     init* {.importc: "init".}: proc (ctx: ConstPtrPtrSslrecInCbcClass;
-                                 bcImpl: ConstPtrBlockCbcdecClass;
-                                 bcKey: ConstPointer; bcKeyLen: csize_t;
-                                 digImpl: ConstPtrHashClass; macKey: ConstPointer;
-                                 macKeyLen: csize_t; macOutLen: csize_t;
-                                 iv: ConstPointer) {.importcFunc.}
+        bcImpl: ConstPtrBlockCbcdecClass; bcKey: ConstPointer; bcKeyLen: csize_t;
+        digImpl: ConstPtrHashClass; macKey: ConstPointer; macKeyLen: csize_t; macOutLen: csize_t;
+        iv: ConstPointer) {.importcFunc.}
 
-
-
-type
-  SslrecOutCbcClass* {.importc: "br_sslrec_out_cbc_class",
-                      header: "bearssl_ssl.h", bycopy.} = object
+  SslrecOutCbcClass* {.importc: "br_sslrec_out_cbc_class", header: "bearssl_ssl.h",
+      bycopy.} = object
     inner* {.importc: "inner".}: SslrecOutClass
     init* {.importc: "init".}: proc (ctx: ConstPtrPtrSslrecOutCbcClass;
-                                 bcImpl: ConstPtrBlockCbcencClass;
-                                 bcKey: ConstPointer; bcKeyLen: csize_t;
-                                 digImpl: ConstPtrHashClass; macKey: ConstPointer;
-                                 macKeyLen: csize_t; macOutLen: csize_t;
-                                 iv: ConstPointer) {.importcFunc.}
+        bcImpl: ConstPtrBlockCbcencClass; bcKey: ConstPointer; bcKeyLen: csize_t;
+        digImpl: ConstPtrHashClass; macKey: ConstPointer; macKeyLen: csize_t; macOutLen: csize_t;
+        iv: ConstPointer) {.importcFunc.}
 
-
-
-type
   INNER_C_UNION_bearssl_ssl_1* {.importc: "br_sslrec_in_cbc_context::no_name",
-                                  header: "bearssl_ssl.h", bycopy, union.} = object
+      header: "bearssl_ssl.h", bycopy, union.} = object
     vtable* {.importc: "vtable".}: ptr BlockCbcdecClass
     aes* {.importc: "aes".}: AesGenCbcdecKeys
     des* {.importc: "des".}: DesGenCbcdecKeys
 
-  SslrecInCbcContext* {.importc: "br_sslrec_in_cbc_context",
-                       header: "bearssl_ssl.h", bycopy.} = object
+  SslrecInCbcContext* {.importc: "br_sslrec_in_cbc_context", header: "bearssl_ssl.h",
+      bycopy.} = object
     vtable* {.importc: "vtable".}: ptr SslrecInCbcClass
     seq* {.importc: "seq".}: uint64
     bc* {.importc: "bc".}: INNER_C_UNION_bearssl_ssl_1
@@ -284,20 +295,14 @@ type
     iv* {.importc: "iv".}: array[16, byte]
     explicitIV* {.importc: "explicit_IV".}: cint
 
-
-
-var sslrecInCbcVtable* {.importc: "br_sslrec_in_cbc_vtable", header: "bearssl_ssl.h".}: SslrecInCbcClass
-
-
-type
   INNER_C_UNION_bearssl_ssl_2* {.importc: "br_sslrec_out_cbc_context::no_name",
-                                  header: "bearssl_ssl.h", bycopy, union.} = object
+      header: "bearssl_ssl.h", bycopy, union.} = object
     vtable* {.importc: "vtable".}: ptr BlockCbcencClass
     aes* {.importc: "aes".}: AesGenCbcencKeys
     des* {.importc: "des".}: DesGenCbcencKeys
 
-  SslrecOutCbcContext* {.importc: "br_sslrec_out_cbc_context",
-                        header: "bearssl_ssl.h", bycopy.} = object
+  SslrecOutCbcContext* {.importc: "br_sslrec_out_cbc_context", header: "bearssl_ssl.h",
+      bycopy.} = object
     vtable* {.importc: "vtable".}: ptr SslrecOutCbcClass
     seq* {.importc: "seq".}: uint64
     bc* {.importc: "bc".}: INNER_C_UNION_bearssl_ssl_2
@@ -306,47 +311,31 @@ type
     iv* {.importc: "iv".}: array[16, byte]
     explicitIV* {.importc: "explicit_IV".}: cint
 
-
-
-var sslrecOutCbcVtable* {.importc: "br_sslrec_out_cbc_vtable", header: "bearssl_ssl.h".}: SslrecOutCbcClass
-
-
-type
-  SslrecInGcmClass* {.importc: "br_sslrec_in_gcm_class", header: "bearssl_ssl.h",
-                     bycopy.} = object
+  SslrecInGcmClass* {.importc: "br_sslrec_in_gcm_class", header: "bearssl_ssl.h", bycopy.} = object
     inner* {.importc: "inner".}: SslrecInClass
     init* {.importc: "init".}: proc (ctx: ConstPtrPtrSslrecInGcmClass;
-                                 bcImpl: ConstPtrBlockCtrClass; key: ConstPointer;
-                                 keyLen: csize_t; ghImpl: Ghash; iv: ConstPointer) {.
-        importcFunc.}
+        bcImpl: ConstPtrBlockCtrClass; key: ConstPointer; keyLen: csize_t; ghImpl: Ghash;
+        iv: ConstPointer) {.importcFunc.}
 
-
-
-type
-  SslrecOutGcmClass* {.importc: "br_sslrec_out_gcm_class",
-                      header: "bearssl_ssl.h", bycopy.} = object
+  SslrecOutGcmClass* {.importc: "br_sslrec_out_gcm_class", header: "bearssl_ssl.h",
+      bycopy.} = object
     inner* {.importc: "inner".}: SslrecOutClass
     init* {.importc: "init".}: proc (ctx: ConstPtrPtrSslrecOutGcmClass;
-                                 bcImpl: ConstPtrBlockCtrClass; key: ConstPointer;
-                                 keyLen: csize_t; ghImpl: Ghash; iv: ConstPointer) {.
-        importcFunc.}
+        bcImpl: ConstPtrBlockCtrClass; key: ConstPointer; keyLen: csize_t; ghImpl: Ghash;
+        iv: ConstPointer) {.importcFunc.}
 
-
-
-type
   INNER_C_UNION_bearssl_ssl_3* {.importc: "br_sslrec_gcm_context::no_name",
-                                  header: "bearssl_ssl.h", bycopy, union.} = object
+      header: "bearssl_ssl.h", bycopy, union.} = object
     gen* {.importc: "gen".}: ConstPointer
     `in`* {.importc: "in".}: ptr SslrecInGcmClass
     `out`* {.importc: "out".}: ptr SslrecOutGcmClass
 
   INNER_C_UNION_bearssl_ssl_4* {.importc: "br_sslrec_gcm_context::no_name",
-                                  header: "bearssl_ssl.h", bycopy, union.} = object
+      header: "bearssl_ssl.h", bycopy, union.} = object
     vtable* {.importc: "vtable".}: ptr BlockCtrClass
     aes* {.importc: "aes".}: AesGenCtrKeys
 
-  SslrecGcmContext* {.importc: "br_sslrec_gcm_context", header: "bearssl_ssl.h",
-                     bycopy.} = object
+  SslrecGcmContext* {.importc: "br_sslrec_gcm_context", header: "bearssl_ssl.h", bycopy.} = object
     vtable* {.importc: "vtable".}: INNER_C_UNION_bearssl_ssl_3
     seq* {.importc: "seq".}: uint64
     bc* {.importc: "bc".}: INNER_C_UNION_bearssl_ssl_4
@@ -354,43 +343,26 @@ type
     iv* {.importc: "iv".}: array[4, byte]
     h* {.importc: "h".}: array[16, byte]
 
-
-
-var sslrecInGcmVtable* {.importc: "br_sslrec_in_gcm_vtable", header: "bearssl_ssl.h".}: SslrecInGcmClass
-
-
-var sslrecOutGcmVtable* {.importc: "br_sslrec_out_gcm_vtable", header: "bearssl_ssl.h".}: SslrecOutGcmClass
-
-
-type
-  SslrecInChapolClass* {.importc: "br_sslrec_in_chapol_class",
-                        header: "bearssl_ssl.h", bycopy.} = object
+  SslrecInChapolClass* {.importc: "br_sslrec_in_chapol_class", header: "bearssl_ssl.h",
+      bycopy.} = object
     inner* {.importc: "inner".}: SslrecInClass
-    init* {.importc: "init".}: proc (ctx: ConstPtrPtrSslrecInChapolClass;
-                                 ichacha: Chacha20Run; ipoly: Poly1305Run;
-                                 key: ConstPointer; iv: ConstPointer) {.importcFunc.}
+    init* {.importc: "init".}: proc (ctx: ConstPtrPtrSslrecInChapolClass; ichacha: Chacha20Run;
+        ipoly: Poly1305Run; key: ConstPointer; iv: ConstPointer) {.importcFunc.}
 
-
-
-type
-  SslrecOutChapolClass* {.importc: "br_sslrec_out_chapol_class",
-                         header: "bearssl_ssl.h", bycopy.} = object
+  SslrecOutChapolClass* {.importc: "br_sslrec_out_chapol_class", header: "bearssl_ssl.h",
+      bycopy.} = object
     inner* {.importc: "inner".}: SslrecOutClass
-    init* {.importc: "init".}: proc (ctx: ConstPtrPtrSslrecOutChapolClass;
-                                 ichacha: Chacha20Run; ipoly: Poly1305Run;
-                                 key: ConstPointer; iv: ConstPointer) {.importcFunc.}
+    init* {.importc: "init".}: proc (ctx: ConstPtrPtrSslrecOutChapolClass; ichacha: Chacha20Run;
+        ipoly: Poly1305Run; key: ConstPointer; iv: ConstPointer) {.importcFunc.}
 
-
-
-type
   INNER_C_UNION_bearssl_ssl_5* {.importc: "br_sslrec_chapol_context::no_name",
-                                  header: "bearssl_ssl.h", bycopy, union.} = object
+      header: "bearssl_ssl.h", bycopy, union.} = object
     gen* {.importc: "gen".}: ConstPointer
     `in`* {.importc: "in".}: ptr SslrecInChapolClass
     `out`* {.importc: "out".}: ptr SslrecOutChapolClass
 
-  SslrecChapolContext* {.importc: "br_sslrec_chapol_context",
-                        header: "bearssl_ssl.h", bycopy.} = object
+  SslrecChapolContext* {.importc: "br_sslrec_chapol_context", header: "bearssl_ssl.h",
+      bycopy.} = object
     vtable* {.importc: "vtable".}: INNER_C_UNION_bearssl_ssl_5
     seq* {.importc: "seq".}: uint64
     key* {.importc: "key".}: array[32, byte]
@@ -398,71 +370,39 @@ type
     ichacha* {.importc: "ichacha".}: Chacha20Run
     ipoly* {.importc: "ipoly".}: Poly1305Run
 
-
-
-var sslrecInChapolVtable* {.importc: "br_sslrec_in_chapol_vtable", header: "bearssl_ssl.h".}: SslrecInChapolClass
-
-
-var sslrecOutChapolVtable* {.importc: "br_sslrec_out_chapol_vtable", header: "bearssl_ssl.h".}: SslrecOutChapolClass
-
-
-type
-  SslrecInCcmClass* {.importc: "br_sslrec_in_ccm_class", header: "bearssl_ssl.h",
-                     bycopy.} = object
+  SslrecInCcmClass* {.importc: "br_sslrec_in_ccm_class", header: "bearssl_ssl.h", bycopy.} = object
     inner* {.importc: "inner".}: SslrecInClass
     init* {.importc: "init".}: proc (ctx: ConstPtrPtrSslrecInCcmClass;
-                                 bcImpl: ConstPtrBlockCtrcbcClass;
-                                 key: ConstPointer; keyLen: csize_t;
-                                 iv: ConstPointer; tagLen: csize_t) {.importcFunc.}
+        bcImpl: ConstPtrBlockCtrcbcClass; key: ConstPointer; keyLen: csize_t; iv: ConstPointer;
+        tagLen: csize_t) {.importcFunc.}
 
-
-
-type
-  SslrecOutCcmClass* {.importc: "br_sslrec_out_ccm_class",
-                      header: "bearssl_ssl.h", bycopy.} = object
+  SslrecOutCcmClass* {.importc: "br_sslrec_out_ccm_class", header: "bearssl_ssl.h",
+      bycopy.} = object
     inner* {.importc: "inner".}: SslrecOutClass
     init* {.importc: "init".}: proc (ctx: ConstPtrPtrSslrecOutCcmClass;
-                                 bcImpl: ConstPtrBlockCtrcbcClass;
-                                 key: ConstPointer; keyLen: csize_t;
-                                 iv: ConstPointer; tagLen: csize_t) {.importcFunc.}
+        bcImpl: ConstPtrBlockCtrcbcClass; key: ConstPointer; keyLen: csize_t; iv: ConstPointer;
+        tagLen: csize_t) {.importcFunc.}
 
-
-
-type
   INNER_C_UNION_bearssl_ssl_6* {.importc: "br_sslrec_ccm_context::no_name",
-                                  header: "bearssl_ssl.h", bycopy, union.} = object
+      header: "bearssl_ssl.h", bycopy, union.} = object
     gen* {.importc: "gen".}: ConstPointer
     `in`* {.importc: "in".}: ptr SslrecInCcmClass
     `out`* {.importc: "out".}: ptr SslrecOutCcmClass
 
   INNER_C_UNION_bearssl_ssl_7* {.importc: "br_sslrec_ccm_context::no_name",
-                                  header: "bearssl_ssl.h", bycopy, union.} = object
+      header: "bearssl_ssl.h", bycopy, union.} = object
     vtable* {.importc: "vtable".}: ptr BlockCtrcbcClass
     aes* {.importc: "aes".}: AesGenCtrcbcKeys
 
-  SslrecCcmContext* {.importc: "br_sslrec_ccm_context", header: "bearssl_ssl.h",
-                     bycopy.} = object
+  SslrecCcmContext* {.importc: "br_sslrec_ccm_context", header: "bearssl_ssl.h", bycopy.} = object
     vtable* {.importc: "vtable".}: INNER_C_UNION_bearssl_ssl_6
     seq* {.importc: "seq".}: uint64
     bc* {.importc: "bc".}: INNER_C_UNION_bearssl_ssl_7
     iv* {.importc: "iv".}: array[4, byte]
     tagLen* {.importc: "tag_len".}: csize_t
 
-
-
-var sslrecInCcmVtable* {.importc: "br_sslrec_in_ccm_vtable", header: "bearssl_ssl.h".}: SslrecInCcmClass
-
-
-var sslrecOutCcmVtable* {.importc: "br_sslrec_out_ccm_vtable", header: "bearssl_ssl.h".}: SslrecOutCcmClass
-
-
-const
-  TLS13_MAX_TICKET* = 512
-
-
-type
-  SslSessionParameters* {.importc: "br_ssl_session_parameters",
-                         header: "bearssl_ssl.h", bycopy.} = object
+  SslSessionParameters* {.importc: "br_ssl_session_parameters", header: "bearssl_ssl.h",
+      bycopy.} = object
     sessionId* {.importc: "session_id".}: array[32, byte]
     sessionIdLen* {.importc: "session_id_len".}: byte
     version* {.importc: "version".}: uint16
@@ -478,28 +418,16 @@ type
     issuedValid* {.importc: "issued_valid".}: byte
     certHash* {.importc: "cert_hash".}: array[32, byte]
 
-
-
-const
-  MAX_CIPHER_SUITES* = 48
-
-
-type
   Tls13KemClass* {.importc: "br_tls13_kem_class", header: "bearssl_ssl.h", bycopy.} = object
-    keygen* {.importc: "keygen".}: proc (work: pointer; workLen: csize_t; pk: pointer;
-                                     sk: pointer; seed: ConstPointer): cint {.importcFunc.}
-    encaps* {.importc: "encaps".}: proc (work: pointer; workLen: csize_t; ct: pointer;
-                                     ss: pointer; pk: ConstPointer;
-                                     coins: ConstPointer): cint {.importcFunc.}
+    keygen* {.importc: "keygen".}: proc (work: pointer; workLen: csize_t; pk: pointer; sk: pointer;
+        seed: ConstPointer): cint {.importcFunc.}
+    encaps* {.importc: "encaps".}: proc (work: pointer; workLen: csize_t; ct: pointer; ss: pointer;
+        pk: ConstPointer; coins: ConstPointer): cint {.importcFunc.}
     decaps* {.importc: "decaps".}: proc (work: pointer; workLen: csize_t; ss: pointer;
-                                     ct: ConstPointer; sk: ConstPointer): cint {.
-        importcFunc.}
+        ct: ConstPointer; sk: ConstPointer): cint {.importcFunc.}
 
-
-
-type
   INNER_C_UNION_bearssl_ssl_8* {.importc: "br_ssl_engine_context::no_name",
-                                   header: "bearssl_ssl.h", bycopy, union.} = object
+      header: "bearssl_ssl.h", bycopy, union.} = object
     vtable* {.importc: "vtable".}: ptr SslrecInClass
     vtable13* {.importc: "vtable13".}: ptr Sslrec13InClass
     cbc* {.importc: "cbc".}: SslrecInCbcContext
@@ -510,7 +438,7 @@ type
     chapol13* {.importc: "chapol13".}: Sslrec13ChapolContext
 
   INNER_C_UNION_bearssl_ssl_9* {.importc: "br_ssl_engine_context::no_name",
-                                   header: "bearssl_ssl.h", bycopy, union.} = object
+      header: "bearssl_ssl.h", bycopy, union.} = object
     vtable* {.importc: "vtable".}: ptr SslrecOutClass
     vtable13* {.importc: "vtable13".}: ptr Sslrec13OutClass
     clear* {.importc: "clear".}: SslrecOutClearContext
@@ -522,13 +450,12 @@ type
     chapol13* {.importc: "chapol13".}: Sslrec13ChapolContext
 
   INNER_C_STRUCT_bearssl_ssl_10* {.importc: "br_ssl_engine_context::no_name",
-                                    header: "bearssl_ssl.h", bycopy.} = object
+      header: "bearssl_ssl.h", bycopy.} = object
     dp* {.importc: "dp".}: ptr uint32
     rp* {.importc: "rp".}: ptr uint32
     ip* {.importc: "ip".}: ConstPtrByte
 
-  SslEngineContext* {.importc: "br_ssl_engine_context", header: "bearssl_ssl.h",
-                     bycopy.} = object
+  SslEngineContext* {.importc: "br_ssl_engine_context", header: "bearssl_ssl.h", bycopy.} = object
     err* {.importc: "err".}: cint
     ibuf* {.importc: "ibuf".}: ptr byte
     obuf* {.importc: "obuf".}: ptr byte
@@ -682,7 +609,201 @@ type
     irsapssvrfy* {.importc: "irsapssvrfy".}: RsaPssVrfy
     iecdsa* {.importc: "iecdsa".}: EcdsaVrfy
 
+  SslClientCertificate* {.importc: "br_ssl_client_certificate", header: "bearssl_ssl.h",
+      bycopy.} = object
+    authType* {.importc: "auth_type".}: cint
+    hashId* {.importc: "hash_id".}: cint
+    chain* {.importc: "chain".}: ptr X509Certificate
+    chainLen* {.importc: "chain_len".}: csize_t
 
+  SslClientCertificateClass* {.importc: "br_ssl_client_certificate_class", header: "bearssl_ssl.h",
+      bycopy.} = object
+    contextSize* {.importc: "context_size".}: csize_t
+    startNameList* {.importc: "start_name_list".}: proc (pctx: ConstPtrPtrSslClientCertificateClass) {.importcFunc.}
+    startName* {.importc: "start_name".}: proc (pctx: ConstPtrPtrSslClientCertificateClass;
+        len: csize_t) {.importcFunc.}
+    appendName* {.importc: "append_name".}: proc (pctx: ConstPtrPtrSslClientCertificateClass;
+        data: ConstPtrByte; len: csize_t) {.importcFunc.}
+    endName* {.importc: "end_name".}: proc (pctx: ConstPtrPtrSslClientCertificateClass) {.importcFunc.}
+    endNameList* {.importc: "end_name_list".}: proc (pctx: ConstPtrPtrSslClientCertificateClass) {.importcFunc.}
+    choose* {.importc: "choose".}: proc (pctx: ConstPtrPtrSslClientCertificateClass;
+        cc: ConstPtrSslClientContext; authTypes: uint32;
+        choices: ptr SslClientCertificate) {.importcFunc.}
+    doKeyx* {.importc: "do_keyx".}: proc (pctx: ConstPtrPtrSslClientCertificateClass;
+        data: ptr byte; len: var csize_t): uint32 {.importcFunc.}
+    doSign* {.importc: "do_sign".}: proc (pctx: ConstPtrPtrSslClientCertificateClass; hashId: cint;
+        hvLen: csize_t; data: ptr byte; len: csize_t): csize_t {.importcFunc.}
+    choose13* {.importc: "choose13".}: proc (pctx: ConstPtrPtrSslClientCertificateClass;
+        cc: ConstPtrSslClientContext; sigAlgs: uint32;
+        choices: ptr SslClientCertificate) {.importcFunc.}
+    doSign13* {.importc: "do_sign13".}: proc (pctx: ConstPtrPtrSslClientCertificateClass;
+        hashId: cint; rng: PrngClassPointerConst; hv: ConstPtrByte; hvLen: csize_t; sig: ptr byte;
+        sigLen: csize_t): csize_t {.importcFunc.}
+
+  SslClientCertificateRsaContext* {.importc: "br_ssl_client_certificate_rsa_context",
+      header: "bearssl_ssl.h", bycopy.} = object
+    vtable* {.importc: "vtable".}: ptr SslClientCertificateClass
+    chain* {.importc: "chain".}: ptr X509Certificate
+    chainLen* {.importc: "chain_len".}: csize_t
+    sk* {.importc: "sk".}: ptr RsaPrivateKey
+    irsasign* {.importc: "irsasign".}: RsaPkcs1Sign
+    irsapss* {.importc: "irsapss".}: RsaPssSign
+    mhash* {.importc: "mhash".}: ptr MultihashContext
+
+  SslClientCertificateEcContext* {.importc: "br_ssl_client_certificate_ec_context",
+      header: "bearssl_ssl.h", bycopy.} = object
+    vtable* {.importc: "vtable".}: ptr SslClientCertificateClass
+    chain* {.importc: "chain".}: ptr X509Certificate
+    chainLen* {.importc: "chain_len".}: csize_t
+    sk* {.importc: "sk".}: ptr EcPrivateKey
+    allowedUsages* {.importc: "allowed_usages".}: cuint
+    issuerKeyType* {.importc: "issuer_key_type".}: cuint
+    mhash* {.importc: "mhash".}: ptr MultihashContext
+    iec* {.importc: "iec".}: ptr EcImpl
+    iecdsa* {.importc: "iecdsa".}: EcdsaSign
+
+  INNER_C_UNION_bearssl_ssl_11* {.importc: "no_name", header: "bearssl_ssl.h", bycopy,
+      union.} = object
+    vtable* {.importc: "vtable".}: ptr SslClientCertificateClass
+    singleRsa* {.importc: "single_rsa".}: SslClientCertificateRsaContext
+    singleEc* {.importc: "single_ec".}: SslClientCertificateEcContext
+
+  SslClientContext* {.importc: "br_ssl_client_context", header: "bearssl_ssl.h", bycopy.} = object
+    eng* {.importc: "eng".}: SslEngineContext
+    minClienthelloLen* {.importc: "min_clienthello_len".}: uint16
+    hashes* {.importc: "hashes".}: uint32
+    serverCurve* {.importc: "server_curve".}: cint
+    clientAuthVtable* {.importc: "client_auth_vtable".}: ConstPtrPtrSslClientCertificateClass
+    authType* {.importc: "auth_type".}: byte
+    hashId* {.importc: "hash_id".}: byte
+    clientAuth* {.importc: "client_auth".}: INNER_C_UNION_bearssl_ssl_11
+    irsapub* {.importc: "irsapub".}: RsaPublic
+
+  SuiteTranslated* = array[2, uint16]
+
+  SslServerChoices* {.importc: "br_ssl_server_choices", header: "bearssl_ssl.h", bycopy.} = object
+    cipherSuite* {.importc: "cipher_suite".}: uint16
+    algoId* {.importc: "algo_id".}: cuint
+    chain* {.importc: "chain".}: ptr X509Certificate
+    chainLen* {.importc: "chain_len".}: csize_t
+
+  SslServerPolicyClass* {.importc: "br_ssl_server_policy_class", header: "bearssl_ssl.h",
+      bycopy.} = object
+    contextSize* {.importc: "context_size".}: csize_t
+    choose* {.importc: "choose".}: proc (pctx: ConstPtrPtrSslServerPolicyClass;
+        cc: ConstPtrSslServerContext; choices: ptr SslServerChoices): cint {.importcFunc.}
+    doKeyx* {.importc: "do_keyx".}: proc (pctx: ConstPtrPtrSslServerPolicyClass; data: ptr byte;
+        len: var csize_t): uint32 {.importcFunc.}
+    doSign* {.importc: "do_sign".}: proc (pctx: ConstPtrPtrSslServerPolicyClass; algoId: cuint;
+        data: ptr byte; hvLen: csize_t; len: csize_t): csize_t {.importcFunc.}
+    choose13* {.importc: "choose13".}: proc (pctx: ConstPtrPtrSslServerPolicyClass;
+        cc: ConstPtrSslServerContext; sigAlgs: uint32;
+        choices: ptr SslServerChoices): cint {.importcFunc.}
+    doSign13* {.importc: "do_sign13".}: proc (pctx: ConstPtrPtrSslServerPolicyClass;
+        hf: ConstPtrHashClass; rng: PrngClassPointerConst; hv: ConstPtrByte; hvLen: csize_t;
+        sig: ptr byte; sigLen: csize_t): csize_t {.importcFunc.}
+
+  SslServerPolicyRsaContext* {.importc: "br_ssl_server_policy_rsa_context",
+      header: "bearssl_ssl.h", bycopy.} = object
+    vtable* {.importc: "vtable".}: ptr SslServerPolicyClass
+    chain* {.importc: "chain".}: ptr X509Certificate
+    chainLen* {.importc: "chain_len".}: csize_t
+    sk* {.importc: "sk".}: ptr RsaPrivateKey
+    allowedUsages* {.importc: "allowed_usages".}: cuint
+    irsacore* {.importc: "irsacore".}: RsaPrivate
+    irsasign* {.importc: "irsasign".}: RsaPkcs1Sign
+    irsapss* {.importc: "irsapss".}: RsaPssSign
+
+  SslServerPolicyEcContext* {.importc: "br_ssl_server_policy_ec_context", header: "bearssl_ssl.h",
+      bycopy.} = object
+    vtable* {.importc: "vtable".}: ptr SslServerPolicyClass
+    chain* {.importc: "chain".}: ptr X509Certificate
+    chainLen* {.importc: "chain_len".}: csize_t
+    sk* {.importc: "sk".}: ptr EcPrivateKey
+    allowedUsages* {.importc: "allowed_usages".}: cuint
+    certIssuerKeyType* {.importc: "cert_issuer_key_type".}: cuint
+    mhash* {.importc: "mhash".}: ptr MultihashContext
+    iec* {.importc: "iec".}: ptr EcImpl
+    iecdsa* {.importc: "iecdsa".}: EcdsaSign
+
+  SslSessionCacheClass* {.importc: "br_ssl_session_cache_class", header: "bearssl_ssl.h",
+      bycopy.} = object
+    contextSize* {.importc: "context_size".}: csize_t
+    save* {.importc: "save".}: proc (ctx: SslSessionCacheClassPointerConst;
+        serverCtx: ptr SslServerContext; params: ConstPtrSslSessionParameters) {.importcFunc.}
+    load* {.importc: "load".}: proc (ctx: SslSessionCacheClassPointerConst;
+        serverCtx: ptr SslServerContext; params: ptr SslSessionParameters): cint {.importcFunc.}
+
+  SslSessionCacheLru* {.importc: "br_ssl_session_cache_lru", header: "bearssl_ssl.h",
+      bycopy.} = object
+    vtable* {.importc: "vtable".}: ptr SslSessionCacheClass
+    store* {.importc: "store".}: ptr byte
+    storeLen* {.importc: "store_len".}: csize_t
+    storePtr* {.importc: "store_ptr".}: csize_t
+    indexKey* {.importc: "index_key".}: array[32, byte]
+    hash* {.importc: "hash".}: ptr HashClass
+    initDone* {.importc: "init_done".}: cint
+    head* {.importc: "head".}: uint32
+    tail* {.importc: "tail".}: uint32
+    root* {.importc: "root".}: uint32
+
+  INNER_C_UNION_bearssl_ssl_12* {.importc: "no_name", header: "bearssl_ssl.h", bycopy,
+      union.} = object
+    vtable* {.importc: "vtable".}: ptr SslServerPolicyClass
+    singleRsa* {.importc: "single_rsa".}: SslServerPolicyRsaContext
+    singleEc* {.importc: "single_ec".}: SslServerPolicyEcContext
+
+  SslServerContext* {.importc: "br_ssl_server_context", header: "bearssl_ssl.h", bycopy.} = object
+    eng* {.importc: "eng".}: SslEngineContext
+    clientMaxVersion* {.importc: "client_max_version".}: uint16
+    cacheVtable* {.importc: "cache_vtable".}: SslSessionCacheClassPointerConst
+    tls13PolicyId* {.importc: "tls13_policy_id".}: uint32
+    clientSuites* {.importc: "client_suites".}: array[MAX_CIPHER_SUITES, SuiteTranslated]
+    clientSuitesNum* {.importc: "client_suites_num".}: byte
+    hashes* {.importc: "hashes".}: uint32
+    curves* {.importc: "curves".}: uint32
+    policyVtable* {.importc: "policy_vtable".}: ConstPtrPtrSslServerPolicyClass
+    signHashId* {.importc: "sign_hash_id".}: uint16
+    chainHandler* {.importc: "chain_handler".}: INNER_C_UNION_bearssl_ssl_12
+    ecdheKey* {.importc: "ecdhe_key".}: array[70, byte]
+    ecdheKeyLen* {.importc: "ecdhe_key_len".}: csize_t
+    taNames* {.importc: "ta_names".}: ptr X500Name
+    tas* {.importc: "tas".}: ptr X509TrustAnchor
+    numTas* {.importc: "num_tas".}: csize_t
+    curDnIndex* {.importc: "cur_dn_index".}: csize_t
+    curDn* {.importc: "cur_dn".}: ConstPtrByte
+    curDnLen* {.importc: "cur_dn_len".}: csize_t
+    hashCV* {.importc: "hash_CV".}: array[64, byte]
+    hashCV_len* {.importc: "hash_CV_len".}: csize_t
+    hashCV_id* {.importc: "hash_CV_id".}: cint
+
+  SslioContext* {.importc: "br_sslio_context", header: "bearssl_ssl.h", bycopy.} = object
+    engine* {.importc: "engine".}: ptr SslEngineContext
+    lowRead* {.importc: "low_read".}: proc (readContext: pointer; data: ptr byte;
+        len: csize_t): cint {.importcFunc.}
+    readContext* {.importc: "read_context".}: pointer
+    lowWrite* {.importc: "low_write".}: proc (writeContext: pointer; data: ConstPtrByte;
+        len: csize_t): cint {.importcFunc.}
+    writeContext* {.importc: "write_context".}: pointer
+
+var sslrecOutClearVtable* {.importc: "br_sslrec_out_clear_vtable",
+    header: "bearssl_ssl.h".}: SslrecOutClass
+var sslrecInCbcVtable* {.importc: "br_sslrec_in_cbc_vtable",
+    header: "bearssl_ssl.h".}: SslrecInCbcClass
+var sslrecOutCbcVtable* {.importc: "br_sslrec_out_cbc_vtable",
+    header: "bearssl_ssl.h".}: SslrecOutCbcClass
+var sslrecInGcmVtable* {.importc: "br_sslrec_in_gcm_vtable",
+    header: "bearssl_ssl.h".}: SslrecInGcmClass
+var sslrecOutGcmVtable* {.importc: "br_sslrec_out_gcm_vtable",
+    header: "bearssl_ssl.h".}: SslrecOutGcmClass
+var sslrecInChapolVtable* {.importc: "br_sslrec_in_chapol_vtable",
+    header: "bearssl_ssl.h".}: SslrecInChapolClass
+var sslrecOutChapolVtable* {.importc: "br_sslrec_out_chapol_vtable",
+    header: "bearssl_ssl.h".}: SslrecOutChapolClass
+var sslrecInCcmVtable* {.importc: "br_sslrec_in_ccm_vtable",
+    header: "bearssl_ssl.h".}: SslrecInCcmClass
+var sslrecOutCcmVtable* {.importc: "br_sslrec_out_ccm_vtable",
+    header: "bearssl_ssl.h".}: SslrecOutCcmClass
 
 proc sslEngineGetFlags*(cc: var SslEngineContext): uint32 {.importcFunc,
     importc: "br_ssl_engine_get_flags", header: "bearssl_ssl.h".}
@@ -696,36 +817,20 @@ proc sslEngineAddFlags*(cc: var SslEngineContext; flags: uint32) {.importcFunc,
 proc sslEngineRemoveFlags*(cc: var SslEngineContext; flags: uint32) {.importcFunc,
     importc: "br_ssl_engine_remove_flags", header: "bearssl_ssl.h".}
 
-const
-  OPT_ENFORCE_SERVER_PREFERENCES* = (cast[uint32](1) shl 0)
-
-
-const
-  OPT_NO_RENEGOTIATION* = (cast[uint32](1) shl 1)
-
-
-const
-  OPT_TOLERATE_NO_CLIENT_AUTH* = (cast[uint32](1) shl 2)
-
-
-const
-  OPT_FAIL_ON_ALPN_MISMATCH* = (cast[uint32](1) shl 3)
-
-
 proc sslEngineSetVersions*(cc: var SslEngineContext; versionMin: cuint;
-                          versionMax: cuint) {.importcFunc,
-    importc: "br_ssl_engine_set_versions", header: "bearssl_ssl.h".}
+    versionMax: cuint) {.importcFunc, importc: "br_ssl_engine_set_versions",
+    header: "bearssl_ssl.h".}
 
 proc sslEngineSetSuites*(cc: var SslEngineContext; suites: ptr uint16;
-                        suitesNum: csize_t) {.importcFunc,
-    importc: "br_ssl_engine_set_suites", header: "bearssl_ssl.h".}
+    suitesNum: csize_t) {.importcFunc, importc: "br_ssl_engine_set_suites",
+    header: "bearssl_ssl.h".}
 
-proc sslEngineSetX509*(cc: var SslEngineContext; x509ctx: X509ClassPointerConst) {.
-    importcFunc, importc: "br_ssl_engine_set_x509", header: "bearssl_ssl.h".}
+proc sslEngineSetX509*(cc: var SslEngineContext; x509ctx: X509ClassPointerConst) {.importcFunc,
+    importc: "br_ssl_engine_set_x509", header: "bearssl_ssl.h".}
 
 proc sslEngineSetProtocolNames*(ctx: var SslEngineContext; names: ProtocolNamesPointerConst;
-                               num: csize_t) {.importcFunc,
-    importc: "br_ssl_engine_set_protocol_names", header: "bearssl_ssl.h".}
+    num: csize_t) {.importcFunc, importc: "br_ssl_engine_set_protocol_names",
+    header: "bearssl_ssl.h".}
 
 proc sslEngineGetSelectedProtocol*(ctx: var SslEngineContext): ConstCstring {.importcFunc,
     importc: "br_ssl_engine_get_selected_protocol", header: "bearssl_ssl.h".}
@@ -746,8 +851,8 @@ proc sslEngineSetPrfSha384*(cc: var SslEngineContext; impl: TlsPrfImpl) {.import
     importc: "br_ssl_engine_set_prf_sha384", header: "bearssl_ssl.h".}
 
 proc sslEngineSetAesCbc*(cc: var SslEngineContext; implEnc: ptr BlockCbcencClass;
-                        implDec: ptr BlockCbcdecClass) {.importcFunc,
-    importc: "br_ssl_engine_set_aes_cbc", header: "bearssl_ssl.h".}
+    implDec: ptr BlockCbcdecClass) {.importcFunc, importc: "br_ssl_engine_set_aes_cbc",
+    header: "bearssl_ssl.h".}
 
 proc sslEngineSetDefaultAesCbc*(cc: var SslEngineContext) {.importcFunc,
     importc: "br_ssl_engine_set_default_aes_cbc", header: "bearssl_ssl.h".}
@@ -759,8 +864,8 @@ proc sslEngineSetDefaultAesGcm*(cc: var SslEngineContext) {.importcFunc,
     importc: "br_ssl_engine_set_default_aes_gcm", header: "bearssl_ssl.h".}
 
 proc sslEngineSetDesCbc*(cc: var SslEngineContext; implEnc: ptr BlockCbcencClass;
-                        implDec: ptr BlockCbcdecClass) {.importcFunc,
-    importc: "br_ssl_engine_set_des_cbc", header: "bearssl_ssl.h".}
+    implDec: ptr BlockCbcdecClass) {.importcFunc, importc: "br_ssl_engine_set_des_cbc",
+    header: "bearssl_ssl.h".}
 
 proc sslEngineSetDefaultDesCbc*(cc: var SslEngineContext) {.importcFunc,
     importc: "br_ssl_engine_set_default_des_cbc", header: "bearssl_ssl.h".}
@@ -777,27 +882,27 @@ proc sslEngineSetPoly1305*(cc: var SslEngineContext; ipoly: Poly1305Run) {.impor
 proc sslEngineSetDefaultChapol*(cc: var SslEngineContext) {.importcFunc,
     importc: "br_ssl_engine_set_default_chapol", header: "bearssl_ssl.h".}
 
-proc sslEngineSetAesCtrcbc*(cc: var SslEngineContext; impl: ptr BlockCtrcbcClass) {.
-    importcFunc, importc: "br_ssl_engine_set_aes_ctrcbc", header: "bearssl_ssl.h".}
+proc sslEngineSetAesCtrcbc*(cc: var SslEngineContext; impl: ptr BlockCtrcbcClass) {.importcFunc,
+    importc: "br_ssl_engine_set_aes_ctrcbc", header: "bearssl_ssl.h".}
 
 proc sslEngineSetDefaultAesCcm*(cc: var SslEngineContext) {.importcFunc,
     importc: "br_ssl_engine_set_default_aes_ccm", header: "bearssl_ssl.h".}
 
 proc sslEngineSetCbc*(cc: var SslEngineContext; implIn: ptr SslrecInCbcClass;
-                     implOut: ptr SslrecOutCbcClass) {.importcFunc,
-    importc: "br_ssl_engine_set_cbc", header: "bearssl_ssl.h".}
+    implOut: ptr SslrecOutCbcClass) {.importcFunc, importc: "br_ssl_engine_set_cbc",
+    header: "bearssl_ssl.h".}
 
 proc sslEngineSetGcm*(cc: var SslEngineContext; implIn: ptr SslrecInGcmClass;
-                     implOut: ptr SslrecOutGcmClass) {.importcFunc,
-    importc: "br_ssl_engine_set_gcm", header: "bearssl_ssl.h".}
+    implOut: ptr SslrecOutGcmClass) {.importcFunc, importc: "br_ssl_engine_set_gcm",
+    header: "bearssl_ssl.h".}
 
 proc sslEngineSetCcm*(cc: var SslEngineContext; implIn: ptr SslrecInCcmClass;
-                     implOut: ptr SslrecOutCcmClass) {.importcFunc,
-    importc: "br_ssl_engine_set_ccm", header: "bearssl_ssl.h".}
+    implOut: ptr SslrecOutCcmClass) {.importcFunc, importc: "br_ssl_engine_set_ccm",
+    header: "bearssl_ssl.h".}
 
 proc sslEngineSetChapol*(cc: var SslEngineContext; implIn: ptr SslrecInChapolClass;
-                        implOut: ptr SslrecOutChapolClass) {.importcFunc,
-    importc: "br_ssl_engine_set_chapol", header: "bearssl_ssl.h".}
+    implOut: ptr SslrecOutChapolClass) {.importcFunc, importc: "br_ssl_engine_set_chapol",
+    header: "bearssl_ssl.h".}
 
 proc sslEngineSetEc*(cc: var SslEngineContext; iec: ptr EcImpl) {.importcFunc,
     importc: "br_ssl_engine_set_ec", header: "bearssl_ssl.h".}
@@ -830,16 +935,14 @@ proc sslEngineGetEcdsa*(cc: var SslEngineContext): EcdsaVrfy {.importcFunc,
     importc: "br_ssl_engine_get_ecdsa", header: "bearssl_ssl.h".}
 
 proc sslEngineSetBuffer*(cc: var SslEngineContext; iobuf: pointer; iobufLen: csize_t;
-                        bidi: cint) {.importcFunc, importc: "br_ssl_engine_set_buffer",
-                                    header: "bearssl_ssl.h".}
+    bidi: cint) {.importcFunc, importc: "br_ssl_engine_set_buffer", header: "bearssl_ssl.h".}
 
-proc sslEngineSetBuffersBidi*(cc: var SslEngineContext; ibuf: pointer;
-                             ibufLen: csize_t; obuf: pointer; obufLen: csize_t) {.
-    importcFunc, importc: "br_ssl_engine_set_buffers_bidi", header: "bearssl_ssl.h".}
+proc sslEngineSetBuffersBidi*(cc: var SslEngineContext; ibuf: pointer; ibufLen: csize_t;
+    obuf: pointer; obufLen: csize_t) {.importcFunc, importc: "br_ssl_engine_set_buffers_bidi",
+    header: "bearssl_ssl.h".}
 
 proc sslEngineInjectEntropy*(cc: var SslEngineContext; data: ConstPointer;
-                            len: csize_t) {.importcFunc,
-    importc: "br_ssl_engine_inject_entropy", header: "bearssl_ssl.h".}
+    len: csize_t) {.importcFunc, importc: "br_ssl_engine_inject_entropy", header: "bearssl_ssl.h".}
 
 proc sslEngineGetServerName*(cc: var SslEngineContext): ConstCstring {.importcFunc,
     importc: "br_ssl_engine_get_server_name", header: "bearssl_ssl.h".}
@@ -848,12 +951,12 @@ proc sslEngineGetVersion*(cc: var SslEngineContext): cuint {.importcFunc,
     importc: "br_ssl_engine_get_version", header: "bearssl_ssl.h".}
 
 proc sslEngineGetSessionParameters*(cc: var SslEngineContext;
-                                   pp: ptr SslSessionParameters) {.importcFunc,
-    importc: "br_ssl_engine_get_session_parameters", header: "bearssl_ssl.h".}
+    pp: ptr SslSessionParameters) {.importcFunc, importc: "br_ssl_engine_get_session_parameters",
+    header: "bearssl_ssl.h".}
 
 proc sslEngineSetSessionParameters*(cc: var SslEngineContext;
-                                   pp: ptr SslSessionParameters) {.importcFunc,
-    importc: "br_ssl_engine_set_session_parameters", header: "bearssl_ssl.h".}
+    pp: ptr SslSessionParameters) {.importcFunc, importc: "br_ssl_engine_set_session_parameters",
+    header: "bearssl_ssl.h".}
 
 proc sslEngineTls13Resumed*(cc: var SslEngineContext): cint {.importcFunc,
     importc: "br_ssl_engine_tls13_resumed", header: "bearssl_ssl.h".}
@@ -861,27 +964,22 @@ proc sslEngineTls13Resumed*(cc: var SslEngineContext): cint {.importcFunc,
 proc sslEngineSetTls13Time*(cc: var SslEngineContext; seconds: uint32) {.importcFunc,
     importc: "br_ssl_engine_set_tls13_time", header: "bearssl_ssl.h".}
 
-proc sslEngineSetTls13KeyUpdateInterval*(cc: var SslEngineContext; records: uint64) {.
-    importcFunc, importc: "br_ssl_engine_set_tls13_key_update_interval",
-    header: "bearssl_ssl.h".}
-
-const
-  SSL_TLS13_MLKEM768_WORK_LEN* = (1216 + 2400 + MLKEM768_WORK_LEN)
-
+proc sslEngineSetTls13KeyUpdateInterval*(cc: var SslEngineContext; records: uint64) {.importcFunc,
+    importc: "br_ssl_engine_set_tls13_key_update_interval", header: "bearssl_ssl.h".}
 
 proc sslEngineSetTls13Mlkem768*(cc: var SslEngineContext; work: pointer;
-                               workLen: csize_t): cint {.importcFunc,
-    importc: "br_ssl_engine_set_tls13_mlkem768", header: "bearssl_ssl.h".}
+    workLen: csize_t): cint {.importcFunc, importc: "br_ssl_engine_set_tls13_mlkem768",
+    header: "bearssl_ssl.h".}
 
 proc sslEngineGetTls13PeerCertSigAlgs*(cc: var SslEngineContext): uint32 {.importcFunc,
     importc: "br_ssl_engine_get_tls13_peer_cert_sig_algs", header: "bearssl_ssl.h".}
 
-proc sslEngineSetTls13ClockRequired*(cc: var SslEngineContext; required: cint) {.
-    importcFunc, importc: "br_ssl_engine_set_tls13_clock_required",
-    header: "bearssl_ssl.h".}
+proc sslEngineSetTls13ClockRequired*(cc: var SslEngineContext; required: cint) {.importcFunc,
+    importc: "br_ssl_engine_set_tls13_clock_required", header: "bearssl_ssl.h".}
 
-proc sslEngineTls13ClientCertHash*(cc: var SslEngineContext; `out`: ptr byte): cint {.
-    importcFunc, importc: "br_ssl_engine_tls13_client_cert_hash", header: "bearssl_ssl.h".}
+proc sslEngineTls13ClientCertHash*(cc: var SslEngineContext; `out`: ptr byte): cint {.importcFunc,
+    importc: "br_ssl_engine_tls13_client_cert_hash", header: "bearssl_ssl.h".}
+
 proc sslEngineTls13TicketCount*(cc: var SslEngineContext): cuint {.importcFunc,
     importc: "br_ssl_engine_tls13_ticket_count", header: "bearssl_ssl.h".}
 
@@ -891,49 +989,29 @@ proc sslEngineGetEcdheCurve*(cc: var SslEngineContext): cint {.importcFunc,
 proc sslEngineCurrentState*(cc: var SslEngineContext): cuint {.importcFunc,
     importc: "br_ssl_engine_current_state", header: "bearssl_ssl.h".}
 
-const
-  SSL_CLOSED* = 0x0001
-
-
-const
-  SSL_SENDREC* = 0x0002
-
-
-const
-  SSL_RECVREC* = 0x0004
-
-
-const
-  SSL_SENDAPP* = 0x0008
-
-
-const
-  SSL_RECVAPP* = 0x0010
-
-
 proc sslEngineLastError*(cc: var SslEngineContext): cint {.importcFunc,
     importc: "br_ssl_engine_last_error", header: "bearssl_ssl.h".}
 
-proc sslEngineSendappBuf*(cc: var SslEngineContext; len: var csize_t): ptr byte {.
-    importcFunc, importc: "br_ssl_engine_sendapp_buf", header: "bearssl_ssl.h".}
+proc sslEngineSendappBuf*(cc: var SslEngineContext; len: var csize_t): ptr byte {.importcFunc,
+    importc: "br_ssl_engine_sendapp_buf", header: "bearssl_ssl.h".}
 
 proc sslEngineSendappAck*(cc: var SslEngineContext; len: csize_t) {.importcFunc,
     importc: "br_ssl_engine_sendapp_ack", header: "bearssl_ssl.h".}
 
-proc sslEngineRecvappBuf*(cc: var SslEngineContext; len: var csize_t): ptr byte {.
-    importcFunc, importc: "br_ssl_engine_recvapp_buf", header: "bearssl_ssl.h".}
+proc sslEngineRecvappBuf*(cc: var SslEngineContext; len: var csize_t): ptr byte {.importcFunc,
+    importc: "br_ssl_engine_recvapp_buf", header: "bearssl_ssl.h".}
 
 proc sslEngineRecvappAck*(cc: var SslEngineContext; len: csize_t) {.importcFunc,
     importc: "br_ssl_engine_recvapp_ack", header: "bearssl_ssl.h".}
 
-proc sslEngineSendrecBuf*(cc: var SslEngineContext; len: var csize_t): ptr byte {.
-    importcFunc, importc: "br_ssl_engine_sendrec_buf", header: "bearssl_ssl.h".}
+proc sslEngineSendrecBuf*(cc: var SslEngineContext; len: var csize_t): ptr byte {.importcFunc,
+    importc: "br_ssl_engine_sendrec_buf", header: "bearssl_ssl.h".}
 
 proc sslEngineSendrecAck*(cc: var SslEngineContext; len: csize_t) {.importcFunc,
     importc: "br_ssl_engine_sendrec_ack", header: "bearssl_ssl.h".}
 
-proc sslEngineRecvrecBuf*(cc: var SslEngineContext; len: var csize_t): ptr byte {.
-    importcFunc, importc: "br_ssl_engine_recvrec_buf", header: "bearssl_ssl.h".}
+proc sslEngineRecvrecBuf*(cc: var SslEngineContext; len: var csize_t): ptr byte {.importcFunc,
+    importc: "br_ssl_engine_recvrec_buf", header: "bearssl_ssl.h".}
 
 proc sslEngineRecvrecAck*(cc: var SslEngineContext; len: csize_t) {.importcFunc,
     importc: "br_ssl_engine_recvrec_ack", header: "bearssl_ssl.h".}
@@ -941,117 +1019,15 @@ proc sslEngineRecvrecAck*(cc: var SslEngineContext; len: csize_t) {.importcFunc,
 proc sslEngineFlush*(cc: var SslEngineContext; force: cint) {.importcFunc,
     importc: "br_ssl_engine_flush", header: "bearssl_ssl.h".}
 
-proc sslEngineClose*(cc: var SslEngineContext) {.importcFunc,
-    importc: "br_ssl_engine_close", header: "bearssl_ssl.h".}
+proc sslEngineClose*(cc: var SslEngineContext) {.importcFunc, importc: "br_ssl_engine_close",
+    header: "bearssl_ssl.h".}
 
 proc sslEngineRenegotiate*(cc: var SslEngineContext): cint {.importcFunc,
     importc: "br_ssl_engine_renegotiate", header: "bearssl_ssl.h".}
 
-proc sslKeyExport*(cc: var SslEngineContext; dst: pointer; len: csize_t;
-                  label: ConstCstring; context: ConstPointer; contextLen: csize_t): cint {.
-    importcFunc, importc: "br_ssl_key_export", header: "bearssl_ssl.h".}
-
-const
-  AUTH_ECDH* = 0
-
-const
-  AUTH_RSA* = 1
-
-const
-  AUTH_ECDSA* = 3
-
-type
-  SslClientCertificate* {.importc: "br_ssl_client_certificate",
-                         header: "bearssl_ssl.h", bycopy.} = object
-    authType* {.importc: "auth_type".}: cint
-    hashId* {.importc: "hash_id".}: cint
-    chain* {.importc: "chain".}: ptr X509Certificate
-    chainLen* {.importc: "chain_len".}: csize_t
-
-
-
-
-
-
-  SslClientCertificateClass* {.importc: "br_ssl_client_certificate_class",
-                              header: "bearssl_ssl.h", bycopy.} = object
-    contextSize* {.importc: "context_size".}: csize_t
-    startNameList* {.importc: "start_name_list".}: proc (
-        pctx: ConstPtrPtrSslClientCertificateClass) {.importcFunc.}
-    startName* {.importc: "start_name".}: proc (
-        pctx: ConstPtrPtrSslClientCertificateClass; len: csize_t) {.importcFunc.}
-    appendName* {.importc: "append_name".}: proc (
-        pctx: ConstPtrPtrSslClientCertificateClass; data: ConstPtrByte; len: csize_t) {.
-        importcFunc.}
-    endName* {.importc: "end_name".}: proc (pctx: ConstPtrPtrSslClientCertificateClass) {.
-        importcFunc.}
-    endNameList* {.importc: "end_name_list".}: proc (
-        pctx: ConstPtrPtrSslClientCertificateClass) {.importcFunc.}
-    choose* {.importc: "choose".}: proc (pctx: ConstPtrPtrSslClientCertificateClass;
-                                     cc: ConstPtrSslClientContext;
-                                     authTypes: uint32;
-                                     choices: ptr SslClientCertificate) {.importcFunc.}
-    doKeyx* {.importc: "do_keyx".}: proc (pctx: ConstPtrPtrSslClientCertificateClass;
-                                      data: ptr byte; len: var csize_t): uint32 {.
-        importcFunc.}
-    doSign* {.importc: "do_sign".}: proc (pctx: ConstPtrPtrSslClientCertificateClass;
-                                      hashId: cint; hvLen: csize_t;
-                                      data: ptr byte; len: csize_t): csize_t {.importcFunc.}
-    choose13* {.importc: "choose13".}: proc (
-        pctx: ConstPtrPtrSslClientCertificateClass; cc: ConstPtrSslClientContext;
-        sigAlgs: uint32; choices: ptr SslClientCertificate) {.importcFunc.}
-    doSign13* {.importc: "do_sign13".}: proc (
-        pctx: ConstPtrPtrSslClientCertificateClass; hashId: cint;
-        rng: PrngClassPointerConst; hv: ConstPtrByte; hvLen: csize_t; sig: ptr byte;
-        sigLen: csize_t): csize_t {.importcFunc.}
-
-
-
-  SslClientCertificateRsaContext* {.importc: "br_ssl_client_certificate_rsa_context",
-                                   header: "bearssl_ssl.h", bycopy.} = object
-    vtable* {.importc: "vtable".}: ptr SslClientCertificateClass
-    chain* {.importc: "chain".}: ptr X509Certificate
-    chainLen* {.importc: "chain_len".}: csize_t
-    sk* {.importc: "sk".}: ptr RsaPrivateKey
-    irsasign* {.importc: "irsasign".}: RsaPkcs1Sign
-    irsapss* {.importc: "irsapss".}: RsaPssSign
-    mhash* {.importc: "mhash".}: ptr MultihashContext
-
-
-
-  SslClientCertificateEcContext* {.importc: "br_ssl_client_certificate_ec_context",
-                                  header: "bearssl_ssl.h", bycopy.} = object
-    vtable* {.importc: "vtable".}: ptr SslClientCertificateClass
-    chain* {.importc: "chain".}: ptr X509Certificate
-    chainLen* {.importc: "chain_len".}: csize_t
-    sk* {.importc: "sk".}: ptr EcPrivateKey
-    allowedUsages* {.importc: "allowed_usages".}: cuint
-    issuerKeyType* {.importc: "issuer_key_type".}: cuint
-    mhash* {.importc: "mhash".}: ptr MultihashContext
-    iec* {.importc: "iec".}: ptr EcImpl
-    iecdsa* {.importc: "iecdsa".}: EcdsaSign
-
-
-
-  INNER_C_UNION_bearssl_ssl_11* {.importc: "no_name", header: "bearssl_ssl.h",
-                                   bycopy, union.} = object
-    vtable* {.importc: "vtable".}: ptr SslClientCertificateClass
-    singleRsa* {.importc: "single_rsa".}: SslClientCertificateRsaContext
-    singleEc* {.importc: "single_ec".}: SslClientCertificateEcContext
-
-  SslClientContext* {.importc: "br_ssl_client_context", header: "bearssl_ssl.h",
-                     bycopy.} = object
-    eng* {.importc: "eng".}: SslEngineContext
-    minClienthelloLen* {.importc: "min_clienthello_len".}: uint16
-    hashes* {.importc: "hashes".}: uint32
-    serverCurve* {.importc: "server_curve".}: cint
-    clientAuthVtable* {.importc: "client_auth_vtable".}: ConstPtrPtrSslClientCertificateClass
-    authType* {.importc: "auth_type".}: byte
-    hashId* {.importc: "hash_id".}: byte
-    clientAuth* {.importc: "client_auth".}: INNER_C_UNION_bearssl_ssl_11
-    irsapub* {.importc: "irsapub".}: RsaPublic
-
-
+proc sslKeyExport*(cc: var SslEngineContext; dst: pointer; len: csize_t; label: ConstCstring;
+    context: ConstPointer; contextLen: csize_t): cint {.importcFunc, importc: "br_ssl_key_export",
+    header: "bearssl_ssl.h".}
 
 proc sslClientGetServerHashes*(cc: var SslClientContext): uint32 {.importcFunc,
     importc: "br_ssl_client_get_server_hashes", header: "bearssl_ssl.h".}
@@ -1060,15 +1036,15 @@ proc sslClientGetServerCurve*(cc: var SslClientContext): cint {.importcFunc,
     importc: "br_ssl_client_get_server_curve", header: "bearssl_ssl.h".}
 
 proc sslClientInitFull*(cc: var SslClientContext; xc: ptr X509MinimalContext;
-                       trustAnchors: ptr X509TrustAnchor; trustAnchorsNum: csize_t) {.
-    importcFunc, importc: "br_ssl_client_init_full", header: "bearssl_ssl.h".}
+    trustAnchors: ptr X509TrustAnchor; trustAnchorsNum: csize_t) {.importcFunc,
+    importc: "br_ssl_client_init_full", header: "bearssl_ssl.h".}
 
 proc sslClientZero*(cc: var SslClientContext) {.importcFunc, importc: "br_ssl_client_zero",
     header: "bearssl_ssl.h".}
 
 proc sslClientSetClientCertificate*(cc: var SslClientContext;
-                                   pctx: ConstPtrPtrSslClientCertificateClass) {.
-    importcFunc, importc: "br_ssl_client_set_client_certificate", header: "bearssl_ssl.h".}
+    pctx: ConstPtrPtrSslClientCertificateClass) {.importcFunc,
+    importc: "br_ssl_client_set_client_certificate", header: "bearssl_ssl.h".}
 
 proc sslClientSetRsapub*(cc: var SslClientContext; irsapub: RsaPublic) {.importcFunc,
     importc: "br_ssl_client_set_rsapub", header: "bearssl_ssl.h".}
@@ -1080,167 +1056,24 @@ proc sslClientSetMinClienthelloLen*(cc: var SslClientContext; len: uint16) {.imp
     importc: "br_ssl_client_set_min_clienthello_len", header: "bearssl_ssl.h".}
 
 proc sslClientReset*(cc: var SslClientContext; serverName: ConstCstring;
-                    resumeSession: cint): cint {.importcFunc,
-    importc: "br_ssl_client_reset", header: "bearssl_ssl.h".}
+    resumeSession: cint): cint {.importcFunc, importc: "br_ssl_client_reset",
+    header: "bearssl_ssl.h".}
 
 proc sslClientForgetSession*(cc: var SslClientContext) {.importcFunc,
     importc: "br_ssl_client_forget_session", header: "bearssl_ssl.h".}
 
 proc sslClientSetSingleRsa*(cc: var SslClientContext; chain: ptr X509Certificate;
-                           chainLen: csize_t; sk: ptr RsaPrivateKey;
-                           irsasign: RsaPkcs1Sign) {.importcFunc,
+    chainLen: csize_t; sk: ptr RsaPrivateKey; irsasign: RsaPkcs1Sign) {.importcFunc,
     importc: "br_ssl_client_set_single_rsa", header: "bearssl_ssl.h".}
 
-proc sslClientSetSingleEc*(cc: var SslClientContext; chain: ptr X509Certificate;
-                          chainLen: csize_t; sk: ptr EcPrivateKey;
-                          allowedUsages: cuint; certIssuerKeyType: cuint;
-                          iec: ptr EcImpl; iecdsa: EcdsaSign) {.importcFunc,
-    importc: "br_ssl_client_set_single_ec", header: "bearssl_ssl.h".}
-
-type
-  SuiteTranslated* = array[2, uint16]
-
-
-const
-  SSLKEYX_RSA* = 0
-  SSLKEYX_ECDHE_RSA* = 1
-  SSLKEYX_ECDHE_ECDSA* = 2
-  SSLKEYX_ECDH_RSA* = 3
-  SSLKEYX_ECDH_ECDSA* = 4
-  SSLENC_3DES_CBC* = 0
-  SSLENC_AES128_CBC* = 1
-  SSLENC_AES256_CBC* = 2
-  SSLENC_AES128_GCM* = 3
-  SSLENC_AES256_GCM* = 4
-  SSLENC_CHACHA20* = 5
-  SSLMAC_AEAD* = 0
-  SSLMAC_SHA1* = sha1ID
-  SSLMAC_SHA256* = sha256ID
-  SSLMAC_SHA384* = sha384ID
-  SSLPRF_SHA256* = sha256ID
-  SSLPRF_SHA384* = sha384ID
-
-
-type
-  SslServerChoices* {.importc: "br_ssl_server_choices", header: "bearssl_ssl.h",
-                     bycopy.} = object
-    cipherSuite* {.importc: "cipher_suite".}: uint16
-    algoId* {.importc: "algo_id".}: cuint
-    chain* {.importc: "chain".}: ptr X509Certificate
-    chainLen* {.importc: "chain_len".}: csize_t
-
-
-
-  SslServerPolicyClass* {.importc: "br_ssl_server_policy_class",
-                         header: "bearssl_ssl.h", bycopy.} = object
-    contextSize* {.importc: "context_size".}: csize_t
-    choose* {.importc: "choose".}: proc (pctx: ConstPtrPtrSslServerPolicyClass;
-                                     cc: ConstPtrSslServerContext;
-                                     choices: ptr SslServerChoices): cint {.importcFunc.}
-    doKeyx* {.importc: "do_keyx".}: proc (pctx: ConstPtrPtrSslServerPolicyClass;
-                                      data: ptr byte; len: var csize_t): uint32 {.
-        importcFunc.}
-    doSign* {.importc: "do_sign".}: proc (pctx: ConstPtrPtrSslServerPolicyClass;
-                                      algoId: cuint; data: ptr byte;
-                                      hvLen: csize_t; len: csize_t): csize_t {.importcFunc.}
-    choose13* {.importc: "choose13".}: proc (pctx: ConstPtrPtrSslServerPolicyClass;
-        cc: ConstPtrSslServerContext; sigAlgs: uint32;
-        choices: ptr SslServerChoices): cint {.importcFunc.}
-    doSign13* {.importc: "do_sign13".}: proc (pctx: ConstPtrPtrSslServerPolicyClass;
-        hf: ConstPtrHashClass; rng: PrngClassPointerConst; hv: ConstPtrByte;
-        hvLen: csize_t; sig: ptr byte; sigLen: csize_t): csize_t {.importcFunc.}
-
-
-
-  SslServerPolicyRsaContext* {.importc: "br_ssl_server_policy_rsa_context",
-                              header: "bearssl_ssl.h", bycopy.} = object
-    vtable* {.importc: "vtable".}: ptr SslServerPolicyClass
-    chain* {.importc: "chain".}: ptr X509Certificate
-    chainLen* {.importc: "chain_len".}: csize_t
-    sk* {.importc: "sk".}: ptr RsaPrivateKey
-    allowedUsages* {.importc: "allowed_usages".}: cuint
-    irsacore* {.importc: "irsacore".}: RsaPrivate
-    irsasign* {.importc: "irsasign".}: RsaPkcs1Sign
-    irsapss* {.importc: "irsapss".}: RsaPssSign
-
-
-
-  SslServerPolicyEcContext* {.importc: "br_ssl_server_policy_ec_context",
-                             header: "bearssl_ssl.h", bycopy.} = object
-    vtable* {.importc: "vtable".}: ptr SslServerPolicyClass
-    chain* {.importc: "chain".}: ptr X509Certificate
-    chainLen* {.importc: "chain_len".}: csize_t
-    sk* {.importc: "sk".}: ptr EcPrivateKey
-    allowedUsages* {.importc: "allowed_usages".}: cuint
-    certIssuerKeyType* {.importc: "cert_issuer_key_type".}: cuint
-    mhash* {.importc: "mhash".}: ptr MultihashContext
-    iec* {.importc: "iec".}: ptr EcImpl
-    iecdsa* {.importc: "iecdsa".}: EcdsaSign
-
-
-
-  SslSessionCacheClass* {.importc: "br_ssl_session_cache_class",
-                         header: "bearssl_ssl.h", bycopy.} = object
-    contextSize* {.importc: "context_size".}: csize_t
-    save* {.importc: "save".}: proc (ctx: SslSessionCacheClassPointerConst;
-                                 serverCtx: ptr SslServerContext;
-                                 params: ConstPtrSslSessionParameters) {.importcFunc.}
-    load* {.importc: "load".}: proc (ctx: SslSessionCacheClassPointerConst;
-                                 serverCtx: ptr SslServerContext;
-                                 params: ptr SslSessionParameters): cint {.importcFunc.}
-
-
-
-  SslSessionCacheLru* {.importc: "br_ssl_session_cache_lru",
-                       header: "bearssl_ssl.h", bycopy.} = object
-    vtable* {.importc: "vtable".}: ptr SslSessionCacheClass
-    store* {.importc: "store".}: ptr byte
-    storeLen* {.importc: "store_len".}: csize_t
-    storePtr* {.importc: "store_ptr".}: csize_t
-    indexKey* {.importc: "index_key".}: array[32, byte]
-    hash* {.importc: "hash".}: ptr HashClass
-    initDone* {.importc: "init_done".}: cint
-    head* {.importc: "head".}: uint32
-    tail* {.importc: "tail".}: uint32
-    root* {.importc: "root".}: uint32
-
-
-
-  INNER_C_UNION_bearssl_ssl_12* {.importc: "no_name", header: "bearssl_ssl.h",
-                                   bycopy, union.} = object
-    vtable* {.importc: "vtable".}: ptr SslServerPolicyClass
-    singleRsa* {.importc: "single_rsa".}: SslServerPolicyRsaContext
-    singleEc* {.importc: "single_ec".}: SslServerPolicyEcContext
-
-  SslServerContext* {.importc: "br_ssl_server_context", header: "bearssl_ssl.h",
-                     bycopy.} = object
-    eng* {.importc: "eng".}: SslEngineContext
-    clientMaxVersion* {.importc: "client_max_version".}: uint16
-    cacheVtable* {.importc: "cache_vtable".}: SslSessionCacheClassPointerConst
-    tls13PolicyId* {.importc: "tls13_policy_id".}: uint32
-    clientSuites* {.importc: "client_suites".}: array[MAX_CIPHER_SUITES,
-        SuiteTranslated]
-    clientSuitesNum* {.importc: "client_suites_num".}: byte
-    hashes* {.importc: "hashes".}: uint32
-    curves* {.importc: "curves".}: uint32
-    policyVtable* {.importc: "policy_vtable".}: ConstPtrPtrSslServerPolicyClass
-    signHashId* {.importc: "sign_hash_id".}: uint16
-    chainHandler* {.importc: "chain_handler".}: INNER_C_UNION_bearssl_ssl_12
-    ecdheKey* {.importc: "ecdhe_key".}: array[70, byte]
-    ecdheKeyLen* {.importc: "ecdhe_key_len".}: csize_t
-    taNames* {.importc: "ta_names".}: ptr X500Name
-    tas* {.importc: "tas".}: ptr X509TrustAnchor
-    numTas* {.importc: "num_tas".}: csize_t
-    curDnIndex* {.importc: "cur_dn_index".}: csize_t
-    curDn* {.importc: "cur_dn".}: ConstPtrByte
-    curDnLen* {.importc: "cur_dn_len".}: csize_t
-    hashCV* {.importc: "hash_CV".}: array[64, byte]
-    hashCV_len* {.importc: "hash_CV_len".}: csize_t
-    hashCV_id* {.importc: "hash_CV_id".}: cint
+proc sslClientSetSingleEc*(cc: var SslClientContext; chain: ptr X509Certificate; chainLen: csize_t;
+    sk: ptr EcPrivateKey; allowedUsages: cuint; certIssuerKeyType: cuint; iec: ptr EcImpl;
+    iecdsa: EcdsaSign) {.importcFunc, importc: "br_ssl_client_set_single_ec",
+    header: "bearssl_ssl.h".}
 
 proc sslSessionCacheLruInit*(cc: var SslSessionCacheLru; store: ptr byte;
-                            storeLen: csize_t) {.importcFunc,
-    importc: "br_ssl_session_cache_lru_init", header: "bearssl_ssl.h".}
+    storeLen: csize_t) {.importcFunc, importc: "br_ssl_session_cache_lru_init",
+    header: "bearssl_ssl.h".}
 
 proc sslSessionCacheLruForget*(cc: var SslSessionCacheLru; id: ConstPtrByte) {.importcFunc,
     importc: "br_ssl_session_cache_lru_forget", header: "bearssl_ssl.h".}
@@ -1248,47 +1081,45 @@ proc sslSessionCacheLruForget*(cc: var SslSessionCacheLru; id: ConstPtrByte) {.i
 proc sslSessionCacheLruWipe*(cc: var SslSessionCacheLru) {.importcFunc,
     importc: "br_ssl_session_cache_lru_wipe", header: "bearssl_ssl.h".}
 
+proc sslServerInitFullRsa*(cc: var SslServerContext; chain: ptr X509Certificate; chainLen: csize_t;
+    sk: ptr RsaPrivateKey) {.importcFunc, importc: "br_ssl_server_init_full_rsa",
+    header: "bearssl_ssl.h".}
 
-
-proc sslServerInitFullRsa*(cc: var SslServerContext; chain: ptr X509Certificate;
-                          chainLen: csize_t; sk: ptr RsaPrivateKey) {.importcFunc,
-    importc: "br_ssl_server_init_full_rsa", header: "bearssl_ssl.h".}
-
-proc sslServerInitFullEc*(cc: var SslServerContext; chain: ptr X509Certificate;
-                         chainLen: csize_t; certIssuerKeyType: cuint;
-                         sk: ptr EcPrivateKey) {.importcFunc,
+proc sslServerInitFullEc*(cc: var SslServerContext; chain: ptr X509Certificate; chainLen: csize_t;
+    certIssuerKeyType: cuint; sk: ptr EcPrivateKey) {.importcFunc,
     importc: "br_ssl_server_init_full_ec", header: "bearssl_ssl.h".}
 
-proc sslServerInitMinr2g*(cc: var SslServerContext; chain: ptr X509Certificate;
-                         chainLen: csize_t; sk: ptr RsaPrivateKey) {.importcFunc,
-    importc: "br_ssl_server_init_minr2g", header: "bearssl_ssl.h".}
+proc sslServerInitMinr2g*(cc: var SslServerContext; chain: ptr X509Certificate; chainLen: csize_t;
+    sk: ptr RsaPrivateKey) {.importcFunc, importc: "br_ssl_server_init_minr2g",
+    header: "bearssl_ssl.h".}
 
-proc sslServerInitMine2g*(cc: var SslServerContext; chain: ptr X509Certificate;
-                         chainLen: csize_t; sk: ptr RsaPrivateKey) {.importcFunc,
-    importc: "br_ssl_server_init_mine2g", header: "bearssl_ssl.h".}
+proc sslServerInitMine2g*(cc: var SslServerContext; chain: ptr X509Certificate; chainLen: csize_t;
+    sk: ptr RsaPrivateKey) {.importcFunc, importc: "br_ssl_server_init_mine2g",
+    header: "bearssl_ssl.h".}
 
-proc sslServerInitMinf2g*(cc: var SslServerContext; chain: ptr X509Certificate;
-                         chainLen: csize_t; sk: ptr EcPrivateKey) {.importcFunc,
-    importc: "br_ssl_server_init_minf2g", header: "bearssl_ssl.h".}
+proc sslServerInitMinf2g*(cc: var SslServerContext; chain: ptr X509Certificate; chainLen: csize_t;
+    sk: ptr EcPrivateKey) {.importcFunc, importc: "br_ssl_server_init_minf2g",
+    header: "bearssl_ssl.h".}
 
-proc sslServerInitMinu2g*(cc: var SslServerContext; chain: ptr X509Certificate;
-                         chainLen: csize_t; sk: ptr EcPrivateKey) {.importcFunc,
-    importc: "br_ssl_server_init_minu2g", header: "bearssl_ssl.h".}
+proc sslServerInitMinu2g*(cc: var SslServerContext; chain: ptr X509Certificate; chainLen: csize_t;
+    sk: ptr EcPrivateKey) {.importcFunc, importc: "br_ssl_server_init_minu2g",
+    header: "bearssl_ssl.h".}
 
-proc sslServerInitMinv2g*(cc: var SslServerContext; chain: ptr X509Certificate;
-                         chainLen: csize_t; sk: ptr EcPrivateKey) {.importcFunc,
-    importc: "br_ssl_server_init_minv2g", header: "bearssl_ssl.h".}
+proc sslServerInitMinv2g*(cc: var SslServerContext; chain: ptr X509Certificate; chainLen: csize_t;
+    sk: ptr EcPrivateKey) {.importcFunc, importc: "br_ssl_server_init_minv2g",
+    header: "bearssl_ssl.h".}
 
-proc sslServerInitMine2c*(cc: var SslServerContext; chain: ptr X509Certificate;
-                         chainLen: csize_t; sk: ptr RsaPrivateKey) {.importcFunc,
-    importc: "br_ssl_server_init_mine2c", header: "bearssl_ssl.h".}
+proc sslServerInitMine2c*(cc: var SslServerContext; chain: ptr X509Certificate; chainLen: csize_t;
+    sk: ptr RsaPrivateKey) {.importcFunc, importc: "br_ssl_server_init_mine2c",
+    header: "bearssl_ssl.h".}
 
-proc sslServerInitMinf2c*(cc: var SslServerContext; chain: ptr X509Certificate;
-                         chainLen: csize_t; sk: ptr EcPrivateKey) {.importcFunc,
-    importc: "br_ssl_server_init_minf2c", header: "bearssl_ssl.h".}
+proc sslServerInitMinf2c*(cc: var SslServerContext; chain: ptr X509Certificate; chainLen: csize_t;
+    sk: ptr EcPrivateKey) {.importcFunc, importc: "br_ssl_server_init_minf2c",
+    header: "bearssl_ssl.h".}
 
-proc sslServerGetClientSuites*(cc: var SslServerContext; num: ptr csize_t): ptr array[MAX_CIPHER_SUITES, SuiteTranslated] {.
-    importcFunc, importc: "br_ssl_server_get_client_suites", header: "bearssl_ssl.h".}
+proc sslServerGetClientSuites*(cc: var SslServerContext;
+    num: ptr csize_t): ptr array[MAX_CIPHER_SUITES, SuiteTranslated] {.importcFunc,
+    importc: "br_ssl_server_get_client_suites", header: "bearssl_ssl.h".}
 
 proc sslServerGetClientHashes*(cc: var SslServerContext): uint32 {.importcFunc,
     importc: "br_ssl_server_get_client_hashes", header: "bearssl_ssl.h".}
@@ -1300,55 +1131,41 @@ proc sslServerZero*(cc: var SslServerContext) {.importcFunc, importc: "br_ssl_se
     header: "bearssl_ssl.h".}
 
 proc sslServerSetPolicy*(cc: var SslServerContext;
-                        pctx: ConstPtrPtrSslServerPolicyClass) {.importcFunc,
-    importc: "br_ssl_server_set_policy", header: "bearssl_ssl.h".}
+    pctx: ConstPtrPtrSslServerPolicyClass) {.importcFunc, importc: "br_ssl_server_set_policy",
+    header: "bearssl_ssl.h".}
 
 proc sslServerSetSingleRsa*(cc: var SslServerContext; chain: ptr X509Certificate;
-                           chainLen: csize_t; sk: ptr RsaPrivateKey;
-                           allowedUsages: cuint; irsacore: RsaPrivate;
-                           irsasign: RsaPkcs1Sign) {.importcFunc,
-    importc: "br_ssl_server_set_single_rsa", header: "bearssl_ssl.h".}
+    chainLen: csize_t; sk: ptr RsaPrivateKey; allowedUsages: cuint; irsacore: RsaPrivate;
+    irsasign: RsaPkcs1Sign) {.importcFunc, importc: "br_ssl_server_set_single_rsa",
+    header: "bearssl_ssl.h".}
 
-proc sslServerSetSingleEc*(cc: var SslServerContext; chain: ptr X509Certificate;
-                          chainLen: csize_t; sk: ptr EcPrivateKey;
-                          allowedUsages: cuint; certIssuerKeyType: cuint;
-                          iec: ptr EcImpl; iecdsa: EcdsaSign) {.importcFunc,
-    importc: "br_ssl_server_set_single_ec", header: "bearssl_ssl.h".}
+proc sslServerSetSingleEc*(cc: var SslServerContext; chain: ptr X509Certificate; chainLen: csize_t;
+    sk: ptr EcPrivateKey; allowedUsages: cuint; certIssuerKeyType: cuint; iec: ptr EcImpl;
+    iecdsa: EcdsaSign) {.importcFunc, importc: "br_ssl_server_set_single_ec",
+    header: "bearssl_ssl.h".}
 
 proc sslServerSetTrustAnchorNames*(cc: var SslServerContext; taNames: ptr X500Name;
-                                  num: csize_t) {.importcFunc,
-    importc: "br_ssl_server_set_trust_anchor_names", header: "bearssl_ssl.h".}
+    num: csize_t) {.importcFunc, importc: "br_ssl_server_set_trust_anchor_names",
+    header: "bearssl_ssl.h".}
 
-proc sslServerSetTrustAnchorNamesAlt*(cc: var SslServerContext;
-                                     tas: ptr X509TrustAnchor; num: csize_t) {.importcFunc,
-    importc: "br_ssl_server_set_trust_anchor_names_alt", header: "bearssl_ssl.h".}
+proc sslServerSetTrustAnchorNamesAlt*(cc: var SslServerContext; tas: ptr X509TrustAnchor;
+    num: csize_t) {.importcFunc, importc: "br_ssl_server_set_trust_anchor_names_alt",
+    header: "bearssl_ssl.h".}
 
 proc sslServerSetCache*(cc: var SslServerContext;
-                       vtable: SslSessionCacheClassPointerConst) {.importcFunc,
-    importc: "br_ssl_server_set_cache", header: "bearssl_ssl.h".}
+    vtable: SslSessionCacheClassPointerConst) {.importcFunc, importc: "br_ssl_server_set_cache",
+    header: "bearssl_ssl.h".}
 
 proc sslServerSetTls13PolicyId*(cc: var SslServerContext; id: uint32) {.importcFunc,
     importc: "br_ssl_server_set_tls13_policy_id", header: "bearssl_ssl.h".}
 
-proc sslServerReset*(cc: var SslServerContext): cint {.importcFunc,
-    importc: "br_ssl_server_reset", header: "bearssl_ssl.h".}
+proc sslServerReset*(cc: var SslServerContext): cint {.importcFunc, importc: "br_ssl_server_reset",
+    header: "bearssl_ssl.h".}
 
-type
-  SslioContext* {.importc: "br_sslio_context", header: "bearssl_ssl.h", bycopy.} = object
-    engine* {.importc: "engine".}: ptr SslEngineContext
-    lowRead* {.importc: "low_read".}: proc (readContext: pointer; data: ptr byte;
-                                        len: csize_t): cint {.importcFunc.}
-    readContext* {.importc: "read_context".}: pointer
-    lowWrite* {.importc: "low_write".}: proc (writeContext: pointer;
-        data: ConstPtrByte; len: csize_t): cint {.importcFunc.}
-    writeContext* {.importc: "write_context".}: pointer
-
-
-
-proc sslioInit*(ctx: var SslioContext; engine: ptr SslEngineContext; lowRead: proc (
-    readContext: pointer; data: ptr byte; len: csize_t): cint {.importcFunc.};
-               readContext: pointer; lowWrite: proc (writeContext: pointer;
-    data: ConstPtrByte; len: csize_t): cint {.importcFunc.}; writeContext: pointer) {.importcFunc,
+proc sslioInit*(ctx: var SslioContext; engine: ptr SslEngineContext;
+    lowRead: proc (readContext: pointer; data: ptr byte; len: csize_t): cint {.importcFunc.};
+    readContext: pointer; lowWrite: proc (writeContext: pointer; data: ConstPtrByte;
+    len: csize_t): cint {.importcFunc.}; writeContext: pointer) {.importcFunc,
     importc: "br_sslio_init", header: "bearssl_ssl.h".}
 
 proc sslioRead*(cc: var SslioContext; dst: pointer; len: csize_t): cint {.importcFunc,
@@ -1368,164 +1185,6 @@ proc sslioFlush*(cc: var SslioContext): cint {.importcFunc, importc: "br_sslio_f
 
 proc sslioClose*(cc: var SslioContext): cint {.importcFunc, importc: "br_sslio_close",
     header: "bearssl_ssl.h".}
-
-const
-  TLS_NULL_WITH_NULL_NULL* = 0x0000
-  TLS_RSA_WITH_NULL_MD5* = 0x0001
-  TLS_RSA_WITH_NULL_SHA* = 0x0002
-  TLS_RSA_WITH_NULL_SHA256* = 0x003B
-  TLS_RSA_WITH_RC4_128_MD5* = 0x0004
-  TLS_RSA_WITH_RC4_128_SHA* = 0x0005
-  TLS_RSA_WITH_3DES_EDE_CBC_SHA* = 0x000A
-  TLS_RSA_WITH_AES_128_CBC_SHA* = 0x002F
-  TLS_RSA_WITH_AES_256_CBC_SHA* = 0x0035
-  TLS_RSA_WITH_AES_128_CBC_SHA256* = 0x003C
-  TLS_RSA_WITH_AES_256_CBC_SHA256* = 0x003D
-  TLS_DH_DSS_WITH_3DES_EDE_CBC_SHA* = 0x000D
-  TLS_DH_RSA_WITH_3DES_EDE_CBC_SHA* = 0x0010
-  TLS_DHE_DSS_WITH_3DES_EDE_CBC_SHA* = 0x0013
-  TLS_DHE_RSA_WITH_3DES_EDE_CBC_SHA* = 0x0016
-  TLS_DH_DSS_WITH_AES_128_CBC_SHA* = 0x0030
-  TLS_DH_RSA_WITH_AES_128_CBC_SHA* = 0x0031
-  TLS_DHE_DSS_WITH_AES_128_CBC_SHA* = 0x0032
-  TLS_DHE_RSA_WITH_AES_128_CBC_SHA* = 0x0033
-  TLS_DH_DSS_WITH_AES_256_CBC_SHA* = 0x0036
-  TLS_DH_RSA_WITH_AES_256_CBC_SHA* = 0x0037
-  TLS_DHE_DSS_WITH_AES_256_CBC_SHA* = 0x0038
-  TLS_DHE_RSA_WITH_AES_256_CBC_SHA* = 0x0039
-  TLS_DH_DSS_WITH_AES_128_CBC_SHA256* = 0x003E
-  TLS_DH_RSA_WITH_AES_128_CBC_SHA256* = 0x003F
-  TLS_DHE_DSS_WITH_AES_128_CBC_SHA256* = 0x0040
-  TLS_DHE_RSA_WITH_AES_128_CBC_SHA256* = 0x0067
-  TLS_DH_DSS_WITH_AES_256_CBC_SHA256* = 0x0068
-  TLS_DH_RSA_WITH_AES_256_CBC_SHA256* = 0x0069
-  TLS_DHE_DSS_WITH_AES_256_CBC_SHA256* = 0x006A
-  TLS_DHE_RSA_WITH_AES_256_CBC_SHA256* = 0x006B
-  TLS_DH_anonWITH_RC4128MD5* = 0x0018
-  TLS_DH_anonWITH_3DES_EDE_CBC_SHA* = 0x001B
-  TLS_DH_anonWITH_AES_128CBC_SHA* = 0x0034
-  TLS_DH_anonWITH_AES_256CBC_SHA* = 0x003A
-  TLS_DH_anonWITH_AES_128CBC_SHA256* = 0x006C
-  TLS_DH_anonWITH_AES_256CBC_SHA256* = 0x006D
-
-
-const
-  TLS_ECDH_ECDSA_WITH_NULL_SHA* = 0xC001
-  TLS_ECDH_ECDSA_WITH_RC4_128_SHA* = 0xC002
-  TLS_ECDH_ECDSA_WITH_3DES_EDE_CBC_SHA* = 0xC003
-  TLS_ECDH_ECDSA_WITH_AES_128_CBC_SHA* = 0xC004
-  TLS_ECDH_ECDSA_WITH_AES_256_CBC_SHA* = 0xC005
-  TLS_ECDHE_ECDSA_WITH_NULL_SHA* = 0xC006
-  TLS_ECDHE_ECDSA_WITH_RC4_128_SHA* = 0xC007
-  TLS_ECDHE_ECDSA_WITH_3DES_EDE_CBC_SHA* = 0xC008
-  TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA* = 0xC009
-  TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA* = 0xC00A
-  TLS_ECDH_RSA_WITH_NULL_SHA* = 0xC00B
-  TLS_ECDH_RSA_WITH_RC4_128_SHA* = 0xC00C
-  TLS_ECDH_RSA_WITH_3DES_EDE_CBC_SHA* = 0xC00D
-  TLS_ECDH_RSA_WITH_AES_128_CBC_SHA* = 0xC00E
-  TLS_ECDH_RSA_WITH_AES_256_CBC_SHA* = 0xC00F
-  TLS_ECDHE_RSA_WITH_NULL_SHA* = 0xC010
-  TLS_ECDHE_RSA_WITH_RC4_128_SHA* = 0xC011
-  TLS_ECDHE_RSA_WITH_3DES_EDE_CBC_SHA* = 0xC012
-  TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA* = 0xC013
-  TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA* = 0xC014
-  TLS_ECDH_anonWITH_NULL_SHA* = 0xC015
-  TLS_ECDH_anonWITH_RC4128SHA* = 0xC016
-  TLS_ECDH_anonWITH_3DES_EDE_CBC_SHA* = 0xC017
-  TLS_ECDH_anonWITH_AES_128CBC_SHA* = 0xC018
-  TLS_ECDH_anonWITH_AES_256CBC_SHA* = 0xC019
-
-
-const
-  TLS_RSA_WITH_AES_128_GCM_SHA256* = 0x009C
-  TLS_RSA_WITH_AES_256_GCM_SHA384* = 0x009D
-  TLS_DHE_RSA_WITH_AES_128_GCM_SHA256* = 0x009E
-  TLS_DHE_RSA_WITH_AES_256_GCM_SHA384* = 0x009F
-  TLS_DH_RSA_WITH_AES_128_GCM_SHA256* = 0x00A0
-  TLS_DH_RSA_WITH_AES_256_GCM_SHA384* = 0x00A1
-  TLS_DHE_DSS_WITH_AES_128_GCM_SHA256* = 0x00A2
-  TLS_DHE_DSS_WITH_AES_256_GCM_SHA384* = 0x00A3
-  TLS_DH_DSS_WITH_AES_128_GCM_SHA256* = 0x00A4
-  TLS_DH_DSS_WITH_AES_256_GCM_SHA384* = 0x00A5
-  TLS_DH_anonWITH_AES_128GCM_SHA256* = 0x00A6
-  TLS_DH_anonWITH_AES_256GCM_SHA384* = 0x00A7
-
-
-const
-  TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256* = 0xC023
-  TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384* = 0xC024
-  TLS_ECDH_ECDSA_WITH_AES_128_CBC_SHA256* = 0xC025
-  TLS_ECDH_ECDSA_WITH_AES_256_CBC_SHA384* = 0xC026
-  TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256* = 0xC027
-  TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384* = 0xC028
-  TLS_ECDH_RSA_WITH_AES_128_CBC_SHA256* = 0xC029
-  TLS_ECDH_RSA_WITH_AES_256_CBC_SHA384* = 0xC02A
-  TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256* = 0xC02B
-  TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384* = 0xC02C
-  TLS_ECDH_ECDSA_WITH_AES_128_GCM_SHA256* = 0xC02D
-  TLS_ECDH_ECDSA_WITH_AES_256_GCM_SHA384* = 0xC02E
-  TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256* = 0xC02F
-  TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384* = 0xC030
-  TLS_ECDH_RSA_WITH_AES_128_GCM_SHA256* = 0xC031
-  TLS_ECDH_RSA_WITH_AES_256_GCM_SHA384* = 0xC032
-
-
-const
-  TLS_RSA_WITH_AES_128_CCM* = 0xC09C
-  TLS_RSA_WITH_AES_256_CCM* = 0xC09D
-  TLS_RSA_WITH_AES_128_CCM_8* = 0xC0A0
-  TLS_RSA_WITH_AES_256_CCM_8* = 0xC0A1
-  TLS_ECDHE_ECDSA_WITH_AES_128_CCM* = 0xC0AC
-  TLS_ECDHE_ECDSA_WITH_AES_256_CCM* = 0xC0AD
-  TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8* = 0xC0AE
-  TLS_ECDHE_ECDSA_WITH_AES_256_CCM_8* = 0xC0AF
-
-
-const
-  TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256* = 0xCCA8
-  TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256* = 0xCCA9
-  TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256* = 0xCCAA
-  TLS_PSK_WITH_CHACHA20_POLY1305_SHA256* = 0xCCAB
-  TLS_ECDHE_PSK_WITH_CHACHA20_POLY1305_SHA256* = 0xCCAC
-  TLS_DHE_PSK_WITH_CHACHA20_POLY1305_SHA256* = 0xCCAD
-  TLS_RSA_PSK_WITH_CHACHA20_POLY1305_SHA256* = 0xCCAE
-
-
-const
-  TLS13_AES_128_GCM_SHA256* = 0x1301
-  TLS13_AES_256_GCM_SHA384* = 0x1302
-  TLS13_CHACHA20_POLY1305_SHA256* = 0x1303
-
-
-const
-  TLS_FALLBACK_SCSV* = 0x5600
-
-
-const
-  ALERT_CLOSE_NOTIFY* = 0
-  ALERT_UNEXPECTED_MESSAGE* = 10
-  ALERT_BAD_RECORD_MAC* = 20
-  ALERT_RECORD_OVERFLOW* = 22
-  ALERT_DECOMPRESSION_FAILURE* = 30
-  ALERT_HANDSHAKE_FAILURE* = 40
-  ALERT_BAD_CERTIFICATE* = 42
-  ALERT_UNSUPPORTED_CERTIFICATE* = 43
-  ALERT_CERTIFICATE_REVOKED* = 44
-  ALERT_CERTIFICATE_EXPIRED* = 45
-  ALERT_CERTIFICATE_UNKNOWN* = 46
-  ALERT_ILLEGAL_PARAMETER* = 47
-  ALERT_UNKNOWN_CA* = 48
-  ALERT_ACCESS_DENIED* = 49
-  ALERT_DECODE_ERROR* = 50
-  ALERT_DECRYPT_ERROR* = 51
-  ALERT_PROTOCOL_VERSION* = 70
-  ALERT_INSUFFICIENT_SECURITY* = 71
-  ALERT_INTERNAL_ERROR* = 80
-  ALERT_USER_CANCELED* = 90
-  ALERT_NO_RENEGOTIATION* = 100
-  ALERT_UNSUPPORTED_EXTENSION* = 110
-  ALERT_NO_APPLICATION_PROTOCOL* = 120
 
 func toSizeT(len: int): csize_t =
   doAssert len >= 0 and uint64(len) <= uint64(high(csize_t))

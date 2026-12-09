@@ -1,5 +1,5 @@
 ## ML-KEM-768 (bearssl/kem), the switch of X25519MLKEM768 in the SSL engine and the TLS 1.3
-## key schedule (bearssl/tls13), through the procs that regenerate.sh makes from the headers.
+## key schedule (bearssl/tls13), through the procs that regenerate.py makes from the headers.
 
 import
   std/strutils,

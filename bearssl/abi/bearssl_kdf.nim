@@ -7,8 +7,8 @@ import ./[bearssl_hash, bearssl_hmac, consttypes, csources]
 {.compile: bearSrcPath & "kdf/shake.c".}
 
 type
-  INNER_C_UNION_bearssl_kdf_1* {.importc: "br_hkdf_context::no_name",
-                                  header: "bearssl_kdf.h", bycopy, union.} = object
+  INNER_C_UNION_bearssl_kdf_1* {.importc: "br_hkdf_context::no_name", header: "bearssl_kdf.h",
+      bycopy, union.} = object
     hmacCtx* {.importc: "hmac_ctx".}: HmacContext
     prkCtx* {.importc: "prk_ctx".}: HmacKeyContext
 
@@ -19,42 +19,34 @@ type
     digLen* {.importc: "dig_len".}: csize_t
     chunkNum* {.importc: "chunk_num".}: cuint
 
-
-
-proc hkdfInit*(hc: var HkdfContext; digestVtable: ptr HashClass; salt: ConstPointer;
-              saltLen: csize_t) {.importcFunc, importc: "br_hkdf_init",
-                                header: "bearssl_kdf.h".}
-
-var hkdfNoSalt* {.importc: "br_hkdf_no_salt", header: "bearssl_kdf.h".}: byte
-
-
-proc hkdfInject*(hc: var HkdfContext; ikm: ConstPointer; ikmLen: csize_t) {.importcFunc,
-    importc: "br_hkdf_inject", header: "bearssl_kdf.h".}
-
-proc hkdfFlip*(hc: var HkdfContext) {.importcFunc, importc: "br_hkdf_flip",
-                                  header: "bearssl_kdf.h".}
-
-proc hkdfProduce*(hc: var HkdfContext; info: ConstPointer; infoLen: csize_t;
-                 `out`: pointer; outLen: csize_t): csize_t {.importcFunc,
-    importc: "br_hkdf_produce", header: "bearssl_kdf.h".}
-
-type
   ShakeContext* {.importc: "br_shake_context", header: "bearssl_kdf.h", bycopy.} = object
     dbuf* {.importc: "dbuf".}: array[200, byte]
     dptr* {.importc: "dptr".}: csize_t
     rate* {.importc: "rate".}: csize_t
     a* {.importc: "A".}: array[25, uint64]
 
+var hkdfNoSalt* {.importc: "br_hkdf_no_salt", header: "bearssl_kdf.h".}: byte
 
+proc hkdfInit*(hc: var HkdfContext; digestVtable: ptr HashClass; salt: ConstPointer;
+    saltLen: csize_t) {.importcFunc, importc: "br_hkdf_init", header: "bearssl_kdf.h".}
 
-proc shakeInit*(sc: var ShakeContext; securityLevel: cint) {.importcFunc,
-    importc: "br_shake_init", header: "bearssl_kdf.h".}
+proc hkdfInject*(hc: var HkdfContext; ikm: ConstPointer; ikmLen: csize_t) {.importcFunc,
+    importc: "br_hkdf_inject", header: "bearssl_kdf.h".}
+
+proc hkdfFlip*(hc: var HkdfContext) {.importcFunc, importc: "br_hkdf_flip",
+    header: "bearssl_kdf.h".}
+
+proc hkdfProduce*(hc: var HkdfContext; info: ConstPointer; infoLen: csize_t; `out`: pointer;
+    outLen: csize_t): csize_t {.importcFunc, importc: "br_hkdf_produce", header: "bearssl_kdf.h".}
+
+proc shakeInit*(sc: var ShakeContext; securityLevel: cint) {.importcFunc, importc: "br_shake_init",
+    header: "bearssl_kdf.h".}
 
 proc shakeInject*(sc: var ShakeContext; data: ConstPointer; len: csize_t) {.importcFunc,
     importc: "br_shake_inject", header: "bearssl_kdf.h".}
 
 proc shakeFlip*(hc: var ShakeContext) {.importcFunc, importc: "br_shake_flip",
-                                    header: "bearssl_kdf.h".}
+    header: "bearssl_kdf.h".}
 
 proc shakeProduce*(sc: var ShakeContext; `out`: pointer; len: csize_t) {.importcFunc,
     importc: "br_shake_produce", header: "bearssl_kdf.h".}

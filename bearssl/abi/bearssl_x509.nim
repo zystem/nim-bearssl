@@ -14,134 +14,55 @@ import ./[bearssl_ec, bearssl_hash, bearssl_rsa, consttypes, csources]
 {.compile: bearSrcPath & "x509/x509_minimal.c".}
 {.compile: bearSrcPath & "x509/x509_minimal_full.c".}
 
+const
+  ERR_X509_OK* = 32
+  ERR_X509_INVALID_VALUE* = 33
+  ERR_X509_TRUNCATED* = 34
+  ERR_X509_EMPTY_CHAIN* = 35
+  ERR_X509_INNER_TRUNC* = 36
+  ERR_X509_BAD_TAG_CLASS* = 37
+  ERR_X509_BAD_TAG_VALUE* = 38
+  ERR_X509_INDEFINITE_LENGTH* = 39
+  ERR_X509_EXTRA_ELEMENT* = 40
+  ERR_X509_UNEXPECTED* = 41
+  ERR_X509_NOT_CONSTRUCTED* = 42
+  ERR_X509_NOT_PRIMITIVE* = 43
+  ERR_X509_PARTIAL_BYTE* = 44
+  ERR_X509_BAD_BOOLEAN* = 45
+  ERR_X509_OVERFLOW* = 46
+  ERR_X509_BAD_DN* = 47
+  ERR_X509_BAD_TIME* = 48
+  ERR_X509_UNSUPPORTED* = 49
+  ERR_X509_LIMIT_EXCEEDED* = 50
+  ERR_X509_WRONG_KEY_TYPE* = 51
+  ERR_X509_BAD_SIGNATURE* = 52
+  ERR_X509_TIME_UNKNOWN* = 53
+  ERR_X509_EXPIRED* = 54
+  ERR_X509_DN_MISMATCH* = 55
+  ERR_X509_BAD_SERVER_NAME* = 56
+  ERR_X509_CRITICAL_EXTENSION* = 57
+  ERR_X509_NOT_CA* = 58
+  ERR_X509_FORBIDDEN_KEY_USAGE* = 59
+  ERR_X509_WEAK_PUBLIC_KEY* = 60
+  ERR_X509_NOT_TRUSTED* = 62
+  X509_TA_CA* = 0x0001
+  KEYTYPE_RSA* = 1
+  KEYTYPE_EC* = 2
+  KEYTYPE_KEYX* = 0x10
+  KEYTYPE_SIGN* = 0x20
+  X509_BUFSIZE_KEY* = 520
+  X509_BUFSIZE_SIG* = 512
+  ENCODE_PEM_RSA_RAW* = "RSA PRIVATE KEY"
+  ENCODE_PEM_EC_RAW* = "EC PRIVATE KEY"
+  ENCODE_PEM_PKCS8* = "PRIVATE KEY"
+
 type
   X509ClassPointerConstConst* {.importc: "const br_x509_class *const *", header: "bearssl_x509.h", bycopy.} = pointer
   X509ClassPointerConst* {.importc: "const br_x509_class**", header: "bearssl_x509.h", bycopy.} = pointer
   ConstPtrX509Pkey* {.importc: "const br_x509_pkey *", header: "bearssl_x509.h", bycopy.} = pointer
 
-const
-  ERR_X509_OK* = 32
-
-
-const
-  ERR_X509_INVALID_VALUE* = 33
-
-
-const
-  ERR_X509_TRUNCATED* = 34
-
-
-const
-  ERR_X509_EMPTY_CHAIN* = 35
-
-
-const
-  ERR_X509_INNER_TRUNC* = 36
-
-
-const
-  ERR_X509_BAD_TAG_CLASS* = 37
-
-
-const
-  ERR_X509_BAD_TAG_VALUE* = 38
-
-
-const
-  ERR_X509_INDEFINITE_LENGTH* = 39
-
-
-const
-  ERR_X509_EXTRA_ELEMENT* = 40
-
-
-const
-  ERR_X509_UNEXPECTED* = 41
-
-
-const
-  ERR_X509_NOT_CONSTRUCTED* = 42
-
-
-const
-  ERR_X509_NOT_PRIMITIVE* = 43
-
-
-const
-  ERR_X509_PARTIAL_BYTE* = 44
-
-
-const
-  ERR_X509_BAD_BOOLEAN* = 45
-
-
-const
-  ERR_X509_OVERFLOW* = 46
-
-
-const
-  ERR_X509_BAD_DN* = 47
-
-
-const
-  ERR_X509_BAD_TIME* = 48
-
-
-const
-  ERR_X509_UNSUPPORTED* = 49
-
-
-const
-  ERR_X509_LIMIT_EXCEEDED* = 50
-
-
-const
-  ERR_X509_WRONG_KEY_TYPE* = 51
-
-
-const
-  ERR_X509_BAD_SIGNATURE* = 52
-
-
-const
-  ERR_X509_TIME_UNKNOWN* = 53
-
-
-const
-  ERR_X509_EXPIRED* = 54
-
-
-const
-  ERR_X509_DN_MISMATCH* = 55
-
-
-const
-  ERR_X509_BAD_SERVER_NAME* = 56
-
-
-const
-  ERR_X509_CRITICAL_EXTENSION* = 57
-
-
-const
-  ERR_X509_NOT_CA* = 58
-
-
-const
-  ERR_X509_FORBIDDEN_KEY_USAGE* = 59
-
-
-const
-  ERR_X509_WEAK_PUBLIC_KEY* = 60
-
-
-const
-  ERR_X509_NOT_TRUSTED* = 62
-
-
-type
-  INNER_C_UNION_bearssl_x509_1* {.importc: "br_x509_pkey::no_name",
-                                   header: "bearssl_x509.h", bycopy, union.} = object
+  INNER_C_UNION_bearssl_x509_1* {.importc: "br_x509_pkey::no_name", header: "bearssl_x509.h",
+      bycopy, union.} = object
     rsa* {.importc: "rsa".}: RsaPublicKey
     ec* {.importc: "ec".}: EcPublicKey
 
@@ -149,45 +70,15 @@ type
     keyType* {.importc: "key_type".}: byte
     key* {.importc: "key".}: INNER_C_UNION_bearssl_x509_1
 
-
-
-type
   X500Name* {.importc: "br_x500_name", header: "bearssl_x509.h", bycopy.} = object
     data* {.importc: "data".}: ptr byte
     len* {.importc: "len".}: csize_t
 
-
-
-type
-  X509TrustAnchor* {.importc: "br_x509_trust_anchor", header: "bearssl_x509.h",
-                    bycopy.} = object
+  X509TrustAnchor* {.importc: "br_x509_trust_anchor", header: "bearssl_x509.h", bycopy.} = object
     dn* {.importc: "dn".}: X500Name
     flags* {.importc: "flags".}: cuint
     pkey* {.importc: "pkey".}: X509Pkey
 
-
-
-const
-  X509_TA_CA* = 0x0001
-
-
-const
-  KEYTYPE_RSA* = 1
-
-
-const
-  KEYTYPE_EC* = 2
-
-
-const
-  KEYTYPE_KEYX* = 0x10
-
-
-const
-  KEYTYPE_SIGN* = 0x20
-
-
-type
   X509Class* {.importc: "br_x509_class", header: "bearssl_x509.h", bycopy.} = object
     contextSize* {.importc: "context_size".}: csize_t
     startChain* {.importc: "start_chain".}: proc (ctx: X509ClassPointerConst;
@@ -195,65 +86,36 @@ type
     startCert* {.importc: "start_cert".}: proc (ctx: X509ClassPointerConst;
         length: uint32) {.importcFunc.}
     append* {.importc: "append".}: proc (ctx: X509ClassPointerConst; buf: ConstPtrByte;
-                                     len: csize_t) {.importcFunc.}
+        len: csize_t) {.importcFunc.}
     endCert* {.importc: "end_cert".}: proc (ctx: X509ClassPointerConst) {.importcFunc.}
     endChain* {.importc: "end_chain".}: proc (ctx: X509ClassPointerConst): cuint {.importcFunc.}
     getPkey* {.importc: "get_pkey".}: proc (ctx: X509ClassPointerConstConst;
-                                        usages: ptr cuint): ConstPtrX509Pkey {.importcFunc.}
+        usages: ptr cuint): ConstPtrX509Pkey {.importcFunc.}
 
-
-
-type
-  X509KnownkeyContext* {.importc: "br_x509_knownkey_context",
-                        header: "bearssl_x509.h", bycopy.} = object
+  X509KnownkeyContext* {.importc: "br_x509_knownkey_context", header: "bearssl_x509.h",
+      bycopy.} = object
     vtable* {.importc: "vtable".}: ptr X509Class
     pkey* {.importc: "pkey".}: X509Pkey
     usages* {.importc: "usages".}: cuint
 
-
-
-var x509KnownkeyVtable* {.importc: "br_x509_knownkey_vtable", header: "bearssl_x509.h".}: X509Class
-
-
-proc x509KnownkeyInitRsa*(ctx: var X509KnownkeyContext; pk: ptr RsaPublicKey;
-                         usages: cuint) {.importcFunc,
-                                        importc: "br_x509_knownkey_init_rsa",
-                                        header: "bearssl_x509.h".}
-
-proc x509KnownkeyInitEc*(ctx: var X509KnownkeyContext; pk: ptr EcPublicKey;
-                        usages: cuint) {.importcFunc,
-                                       importc: "br_x509_knownkey_init_ec",
-                                       header: "bearssl_x509.h".}
-
-const
-  X509_BUFSIZE_KEY* = 520
-  X509_BUFSIZE_SIG* = 512
-
-
-type
   NameElement* {.importc: "br_name_element", header: "bearssl_x509.h", bycopy.} = object
     oid* {.importc: "oid".}: ConstPtrByte
     buf* {.importc: "buf".}: cstring
     len* {.importc: "len".}: csize_t
     status* {.importc: "status".}: cint
 
+  X509TimeCheck* {.importc: "br_x509_time_check", header: "bearssl_x509.h".} = proc (tctx: pointer;
+      notBeforeDays: uint32; notBeforeSeconds: uint32; notAfterDays: uint32;
+      notAfterSeconds: uint32): cint {.importcFunc.}
 
-
-type
-  X509TimeCheck* {.importc: "br_x509_time_check", header: "bearssl_x509.h".} = proc (tctx: pointer; notBeforeDays: uint32;
-                      notBeforeSeconds: uint32; notAfterDays: uint32;
-                      notAfterSeconds: uint32): cint {.importcFunc.}
-
-
-type
   INNER_C_STRUCT_bearssl_x509_2* {.importc: "br_x509_minimal_context::no_name",
-                                    header: "bearssl_x509.h", bycopy.} = object
+      header: "bearssl_x509.h", bycopy.} = object
     dp* {.importc: "dp".}: ptr uint32
     rp* {.importc: "rp".}: ptr uint32
     ip* {.importc: "ip".}: ConstPtrByte
 
-  X509MinimalContext* {.importc: "br_x509_minimal_context",
-                       header: "bearssl_x509.h", bycopy.} = object
+  X509MinimalContext* {.importc: "br_x509_minimal_context", header: "bearssl_x509.h",
+      bycopy.} = object
     vtable* {.importc: "vtable".}: ptr X509Class
     pkey* {.importc: "pkey".}: X509Pkey
     cpu* {.importc: "cpu".}: INNER_C_STRUCT_bearssl_x509_2
@@ -296,53 +158,14 @@ type
     iecdsa* {.importc: "iecdsa".}: EcdsaVrfy
     iec* {.importc: "iec".}: ptr EcImpl
 
-
-
-var x509MinimalVtable* {.importc: "br_x509_minimal_vtable", header: "bearssl_x509.h".}: X509Class
-
-
-proc x509MinimalInit*(ctx: var X509MinimalContext; dnHashImpl: ptr HashClass;
-                     trustAnchors: ptr X509TrustAnchor; trustAnchorsNum: csize_t) {.
-    importcFunc, importc: "br_x509_minimal_init", header: "bearssl_x509.h".}
-
-proc x509MinimalSetHash*(ctx: var X509MinimalContext; id: cint; impl: ptr HashClass) {.
-    importcFunc, importc: "br_x509_minimal_set_hash", header: "bearssl_x509.h".}
-
-proc x509MinimalSetRsa*(ctx: var X509MinimalContext; irsa: RsaPkcs1Vrfy) {.importcFunc,
-    importc: "br_x509_minimal_set_rsa", header: "bearssl_x509.h".}
-
-proc x509MinimalSetEcdsa*(ctx: var X509MinimalContext; iec: ptr EcImpl;
-                         iecdsa: EcdsaVrfy) {.importcFunc,
-    importc: "br_x509_minimal_set_ecdsa", header: "bearssl_x509.h".}
-
-proc x509MinimalInitFull*(ctx: var X509MinimalContext;
-                         trustAnchors: ptr X509TrustAnchor;
-                         trustAnchorsNum: csize_t) {.importcFunc,
-    importc: "br_x509_minimal_init_full", header: "bearssl_x509.h".}
-
-proc x509MinimalSetTime*(ctx: var X509MinimalContext; days: uint32; seconds: uint32) {.
-    importcFunc, importc: "br_x509_minimal_set_time", header: "bearssl_x509.h".}
-
-proc x509MinimalSetTimeCallback*(ctx: var X509MinimalContext; itimeCtx: pointer;
-                                itime: X509TimeCheck) {.importcFunc,
-    importc: "br_x509_minimal_set_time_callback", header: "bearssl_x509.h".}
-
-proc x509MinimalSetMinrsa*(ctx: var X509MinimalContext; byteLength: cint) {.importcFunc,
-    importc: "br_x509_minimal_set_minrsa", header: "bearssl_x509.h".}
-
-proc x509MinimalSetNameElements*(ctx: var X509MinimalContext; elts: ptr NameElement;
-                                numElts: csize_t) {.importcFunc,
-    importc: "br_x509_minimal_set_name_elements", header: "bearssl_x509.h".}
-
-type
   INNER_C_STRUCT_bearssl_x509_3* {.importc: "br_x509_decoder_context::no_name",
-                                     header: "bearssl_x509.h", bycopy.} = object
+      header: "bearssl_x509.h", bycopy.} = object
     dp* {.importc: "dp".}: ptr uint32
     rp* {.importc: "rp".}: ptr uint32
     ip* {.importc: "ip".}: ConstPtrByte
 
-  X509DecoderContext* {.importc: "br_x509_decoder_context",
-                       header: "bearssl_x509.h", bycopy.} = object
+  X509DecoderContext* {.importc: "br_x509_decoder_context", header: "bearssl_x509.h",
+      bycopy.} = object
     pkey* {.importc: "pkey".}: X509Pkey
     cpu* {.importc: "cpu".}: INNER_C_STRUCT_bearssl_x509_3
     dpStack* {.importc: "dp_stack".}: array[32, uint32]
@@ -365,14 +188,81 @@ type
     signerKeyType* {.importc: "signer_key_type".}: byte
     signerHashId* {.importc: "signer_hash_id".}: byte
 
+  X509Certificate* {.importc: "br_x509_certificate", header: "bearssl_x509.h", bycopy.} = object
+    data* {.importc: "data".}: ptr byte
+    dataLen* {.importc: "data_len".}: csize_t
 
+  INNER_C_UNION_bearssl_x509_4* {.importc: "br_skey_decoder_context::no_name",
+      header: "bearssl_x509.h", bycopy, union.} = object
+    rsa* {.importc: "rsa".}: RsaPrivateKey
+    ec* {.importc: "ec".}: EcPrivateKey
 
-proc x509DecoderInit*(ctx: var X509DecoderContext; appendDn: proc (ctx: pointer;
-    buf: ConstPointer; len: csize_t) {.importcFunc.}; appendDnCtx: pointer) {.importcFunc,
+  INNER_C_STRUCT_bearssl_x509_5* {.importc: "br_skey_decoder_context::no_name",
+      header: "bearssl_x509.h", bycopy.} = object
+    dp* {.importc: "dp".}: ptr uint32
+    rp* {.importc: "rp".}: ptr uint32
+    ip* {.importc: "ip".}: ConstPtrByte
+
+  SkeyDecoderContext* {.importc: "br_skey_decoder_context", header: "bearssl_x509.h",
+      bycopy.} = object
+    key* {.importc: "key".}: INNER_C_UNION_bearssl_x509_4
+    cpu* {.importc: "cpu".}: INNER_C_STRUCT_bearssl_x509_5
+    dpStack* {.importc: "dp_stack".}: array[32, uint32]
+    rpStack* {.importc: "rp_stack".}: array[32, uint32]
+    err* {.importc: "err".}: cint
+    hbuf* {.importc: "hbuf".}: ConstPtrByte
+    hlen* {.importc: "hlen".}: csize_t
+    pad* {.importc: "pad".}: array[256, byte]
+    keyType* {.importc: "key_type".}: byte
+    keyData* {.importc: "key_data".}: array[3 * X509_BUFSIZE_SIG, byte]
+
+var x509KnownkeyVtable* {.importc: "br_x509_knownkey_vtable", header: "bearssl_x509.h".}: X509Class
+var x509MinimalVtable* {.importc: "br_x509_minimal_vtable", header: "bearssl_x509.h".}: X509Class
+
+proc x509KnownkeyInitRsa*(ctx: var X509KnownkeyContext; pk: ptr RsaPublicKey;
+    usages: cuint) {.importcFunc, importc: "br_x509_knownkey_init_rsa", header: "bearssl_x509.h".}
+
+proc x509KnownkeyInitEc*(ctx: var X509KnownkeyContext; pk: ptr EcPublicKey;
+    usages: cuint) {.importcFunc, importc: "br_x509_knownkey_init_ec", header: "bearssl_x509.h".}
+
+proc x509MinimalInit*(ctx: var X509MinimalContext; dnHashImpl: ptr HashClass;
+    trustAnchors: ptr X509TrustAnchor; trustAnchorsNum: csize_t) {.importcFunc,
+    importc: "br_x509_minimal_init", header: "bearssl_x509.h".}
+
+proc x509MinimalSetHash*(ctx: var X509MinimalContext; id: cint; impl: ptr HashClass) {.importcFunc,
+    importc: "br_x509_minimal_set_hash", header: "bearssl_x509.h".}
+
+proc x509MinimalSetRsa*(ctx: var X509MinimalContext; irsa: RsaPkcs1Vrfy) {.importcFunc,
+    importc: "br_x509_minimal_set_rsa", header: "bearssl_x509.h".}
+
+proc x509MinimalSetEcdsa*(ctx: var X509MinimalContext; iec: ptr EcImpl;
+    iecdsa: EcdsaVrfy) {.importcFunc, importc: "br_x509_minimal_set_ecdsa",
+    header: "bearssl_x509.h".}
+
+proc x509MinimalInitFull*(ctx: var X509MinimalContext; trustAnchors: ptr X509TrustAnchor;
+    trustAnchorsNum: csize_t) {.importcFunc, importc: "br_x509_minimal_init_full",
+    header: "bearssl_x509.h".}
+
+proc x509MinimalSetTime*(ctx: var X509MinimalContext; days: uint32; seconds: uint32) {.importcFunc,
+    importc: "br_x509_minimal_set_time", header: "bearssl_x509.h".}
+
+proc x509MinimalSetTimeCallback*(ctx: var X509MinimalContext; itimeCtx: pointer;
+    itime: X509TimeCheck) {.importcFunc, importc: "br_x509_minimal_set_time_callback",
+    header: "bearssl_x509.h".}
+
+proc x509MinimalSetMinrsa*(ctx: var X509MinimalContext; byteLength: cint) {.importcFunc,
+    importc: "br_x509_minimal_set_minrsa", header: "bearssl_x509.h".}
+
+proc x509MinimalSetNameElements*(ctx: var X509MinimalContext; elts: ptr NameElement;
+    numElts: csize_t) {.importcFunc, importc: "br_x509_minimal_set_name_elements",
+    header: "bearssl_x509.h".}
+
+proc x509DecoderInit*(ctx: var X509DecoderContext; appendDn: proc (ctx: pointer; buf: ConstPointer;
+    len: csize_t) {.importcFunc.}; appendDnCtx: pointer) {.importcFunc,
     importc: "br_x509_decoder_init", header: "bearssl_x509.h".}
 
-proc x509DecoderPush*(ctx: var X509DecoderContext; data: ConstPointer; len: csize_t) {.
-    importcFunc, importc: "br_x509_decoder_push", header: "bearssl_x509.h".}
+proc x509DecoderPush*(ctx: var X509DecoderContext; data: ConstPointer; len: csize_t) {.importcFunc,
+    importc: "br_x509_decoder_push", header: "bearssl_x509.h".}
 
 proc x509DecoderGetPkey*(ctx: var X509DecoderContext): ptr X509Pkey {.importcFunc,
     importc: "br_x509_decoder_get_pkey", header: "bearssl_x509.h".}
@@ -389,45 +279,11 @@ proc x509DecoderGetSignerKeyType*(ctx: var X509DecoderContext): cint {.importcFu
 proc x509DecoderGetSignerHashId*(ctx: var X509DecoderContext): cint {.importcFunc,
     importc: "br_x509_decoder_get_signer_hash_id", header: "bearssl_x509.h".}
 
-type
-  X509Certificate* {.importc: "br_x509_certificate", header: "bearssl_x509.h", bycopy.} = object
-    data* {.importc: "data".}: ptr byte
-    dataLen* {.importc: "data_len".}: csize_t
+proc skeyDecoderInit*(ctx: var SkeyDecoderContext) {.importcFunc, importc: "br_skey_decoder_init",
+    header: "bearssl_x509.h".}
 
-
-
-type
-  INNER_C_UNION_bearssl_x509_4* {.importc: "br_skey_decoder_context::no_name",
-                                    header: "bearssl_x509.h", bycopy, union.} = object
-    rsa* {.importc: "rsa".}: RsaPrivateKey
-    ec* {.importc: "ec".}: EcPrivateKey
-
-  INNER_C_STRUCT_bearssl_x509_5* {.importc: "br_skey_decoder_context::no_name",
-                                     header: "bearssl_x509.h", bycopy.} = object
-    dp* {.importc: "dp".}: ptr uint32
-    rp* {.importc: "rp".}: ptr uint32
-    ip* {.importc: "ip".}: ConstPtrByte
-
-  SkeyDecoderContext* {.importc: "br_skey_decoder_context",
-                       header: "bearssl_x509.h", bycopy.} = object
-    key* {.importc: "key".}: INNER_C_UNION_bearssl_x509_4
-    cpu* {.importc: "cpu".}: INNER_C_STRUCT_bearssl_x509_5
-    dpStack* {.importc: "dp_stack".}: array[32, uint32]
-    rpStack* {.importc: "rp_stack".}: array[32, uint32]
-    err* {.importc: "err".}: cint
-    hbuf* {.importc: "hbuf".}: ConstPtrByte
-    hlen* {.importc: "hlen".}: csize_t
-    pad* {.importc: "pad".}: array[256, byte]
-    keyType* {.importc: "key_type".}: byte
-    keyData* {.importc: "key_data".}: array[3 * X509_BUFSIZE_SIG, byte]
-
-
-
-proc skeyDecoderInit*(ctx: var SkeyDecoderContext) {.importcFunc,
-    importc: "br_skey_decoder_init", header: "bearssl_x509.h".}
-
-proc skeyDecoderPush*(ctx: var SkeyDecoderContext; data: ConstPointer; len: csize_t) {.
-    importcFunc, importc: "br_skey_decoder_push", header: "bearssl_x509.h".}
+proc skeyDecoderPush*(ctx: var SkeyDecoderContext; data: ConstPointer; len: csize_t) {.importcFunc,
+    importc: "br_skey_decoder_push", header: "bearssl_x509.h".}
 
 proc skeyDecoderLastError*(ctx: var SkeyDecoderContext): cint {.importcFunc,
     importc: "br_skey_decoder_last_error", header: "bearssl_x509.h".}
@@ -441,27 +297,18 @@ proc skeyDecoderGetRsa*(ctx: var SkeyDecoderContext): ptr RsaPrivateKey {.import
 proc skeyDecoderGetEc*(ctx: var SkeyDecoderContext): ptr EcPrivateKey {.importcFunc,
     importc: "br_skey_decoder_get_ec", header: "bearssl_x509.h".}
 
-proc encodeRsaRawDer*(dest: pointer; sk: ptr RsaPrivateKey; pk: ptr RsaPublicKey;
-                     d: ConstPointer; dlen: csize_t): csize_t {.importcFunc,
-    importc: "br_encode_rsa_raw_der", header: "bearssl_x509.h".}
+proc encodeRsaRawDer*(dest: pointer; sk: ptr RsaPrivateKey; pk: ptr RsaPublicKey; d: ConstPointer;
+    dlen: csize_t): csize_t {.importcFunc, importc: "br_encode_rsa_raw_der",
+    header: "bearssl_x509.h".}
 
 proc encodeRsaPkcs8Der*(dest: pointer; sk: ptr RsaPrivateKey; pk: ptr RsaPublicKey;
-                       d: ConstPointer; dlen: csize_t): csize_t {.importcFunc,
-    importc: "br_encode_rsa_pkcs8_der", header: "bearssl_x509.h".}
+    d: ConstPointer; dlen: csize_t): csize_t {.importcFunc, importc: "br_encode_rsa_pkcs8_der",
+    header: "bearssl_x509.h".}
 
-proc encodeEcRawDer*(dest: pointer; sk: ptr EcPrivateKey; pk: ptr EcPublicKey): csize_t {.
-    importcFunc, importc: "br_encode_ec_raw_der", header: "bearssl_x509.h".}
+proc encodeEcRawDer*(dest: pointer; sk: ptr EcPrivateKey;
+    pk: ptr EcPublicKey): csize_t {.importcFunc, importc: "br_encode_ec_raw_der",
+    header: "bearssl_x509.h".}
 
-proc encodeEcPkcs8Der*(dest: pointer; sk: ptr EcPrivateKey; pk: ptr EcPublicKey): csize_t {.
-    importcFunc, importc: "br_encode_ec_pkcs8_der", header: "bearssl_x509.h".}
-
-const
-  ENCODE_PEM_RSA_RAW* = "RSA PRIVATE KEY"
-
-
-const
-  ENCODE_PEM_EC_RAW* = "EC PRIVATE KEY"
-
-
-const
-  ENCODE_PEM_PKCS8* = "PRIVATE KEY"
+proc encodeEcPkcs8Der*(dest: pointer; sk: ptr EcPrivateKey;
+    pk: ptr EcPublicKey): csize_t {.importcFunc, importc: "br_encode_ec_pkcs8_der",
+    header: "bearssl_x509.h".}
