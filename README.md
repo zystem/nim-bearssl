@@ -54,6 +54,16 @@ nimble install bearssl
 
 When updating the library, `regenerate.sh` uses `c2nim` to regenerate the RAW ABI files in `bearssl/abi/`. Adjustments to the mapping are made in `regenerate.sh`, not in the generated files.
 
+`regenerate.sh` needs `c2nim` 0.9.18 (exactly), `unifdef` and `perl`. c2nim 0.9.18 does not build with Nim 2.4; it builds with Nim 2.2 and `--mm:refc`:
+
+```sh
+git clone --depth 1 --branch 0.9.18 https://github.com/nim-lang/c2nim.git
+cd c2nim && nim c --mm:refc -d:release c2nim.nim   # Nim 2.2.4
+./c2nim -v                                          # prints: 0.9.18
+```
+
+Run on 2026-12-09: on BearSSL `v0.6.1-tls13.2` this gives the files of the repository, except for the TLS 1.3 parts that were missing then; a second run on `v0.6.1-tls13.3` changes nothing.
+
 When adding new convenience functions, these should be added to `bearssl/` instead of the generated files.
 
 ## License

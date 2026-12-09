@@ -294,6 +294,20 @@ $(compile_all kdf)
 EOF
 
 # ------------------------------------------------------------------------------
+# bearssl_kem.h
+
+# ML-KEM-768: mlkem768.c includes src/pq/mlkem-native/ as one unit; those files
+# are never compiled on their own, so the file is named here, not globbed
+generate_module bearssl_kem bearssl_kem <<EOF
+import ./[consttypes, csources]
+
+$PRAGMAS
+
+{.compile: bearSrcPath & "pq/mlkem768.c".}
+
+EOF
+
+# ------------------------------------------------------------------------------
 # bearssl_pem.h
 
 # `bearssl/pem.nim` wraps the decoder context, and `setdest` replaces
@@ -401,8 +415,9 @@ EOF
 generate_module bearssl_ssl bearssl_ssl <<EOF
 import
   ./[
-    bearssl_aead, bearssl_block, bearssl_ec, bearssl_hash, bearssl_hmac, bearssl_prf,
-    bearssl_rand, bearssl_rsa, bearssl_x509, consttypes, csources,
+    bearssl_aead, bearssl_block, bearssl_ec, bearssl_hash, bearssl_hmac, bearssl_kem,
+    bearssl_prf, bearssl_rand, bearssl_rsa, bearssl_tls13, bearssl_x509, consttypes,
+    csources,
   ]
 
 $PRAGMAS
@@ -413,9 +428,21 @@ $PRAGMAS
 {.compile: bearSrcPath & "ssl/ssl_ccert_single_rsa.c".}
 {.compile: bearSrcPath & "ssl/ssl_hs_server.c".}
 {.compile: bearSrcPath & "ssl/ssl_scert_single_rsa.c".}
+{.compile: bearSrcPath & "ssl/ssl_tls13_hs.c".}
+{.compile: bearSrcPath & "ssl/ssl_engine_mlkem.c".}
+
+EOF
+
+# ------------------------------------------------------------------------------
+# bearssl_tls13.h
+
+generate_module bearssl_tls13 bearssl_tls13 <<EOF
+import ./[bearssl_block, bearssl_hash, consttypes, csources]
+
+$PRAGMAS
+
 {.compile: bearSrcPath & "ssl/ssl_rec13_chapol.c".}
 {.compile: bearSrcPath & "ssl/ssl_rec13_gcm.c".}
-{.compile: bearSrcPath & "ssl/ssl_tls13_hs.c".}
 {.compile: bearSrcPath & "ssl/ssl_tls13_ks.c".}
 
 EOF

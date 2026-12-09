@@ -1,7 +1,8 @@
 import
   ./[
-    bearssl_aead, bearssl_block, bearssl_ec, bearssl_hash, bearssl_hmac, bearssl_prf,
-    bearssl_rand, bearssl_rsa, bearssl_x509, consttypes, csources,
+    bearssl_aead, bearssl_block, bearssl_ec, bearssl_hash, bearssl_hmac, bearssl_kem,
+    bearssl_prf, bearssl_rand, bearssl_rsa, bearssl_tls13, bearssl_x509, consttypes,
+    csources,
   ]
 
 {.pragma: importcFunc, cdecl, gcsafe, noSideEffect, raises: [].}
@@ -13,10 +14,8 @@ import
 {.compile: bearSrcPath & "ssl/ssl_ccert_single_rsa.c".}
 {.compile: bearSrcPath & "ssl/ssl_hs_server.c".}
 {.compile: bearSrcPath & "ssl/ssl_scert_single_rsa.c".}
-{.compile: bearSrcPath & "ssl/ssl_rec13_chapol.c".}
-{.compile: bearSrcPath & "ssl/ssl_rec13_gcm.c".}
 {.compile: bearSrcPath & "ssl/ssl_tls13_hs.c".}
-{.compile: bearSrcPath & "ssl/ssl_tls13_ks.c".}
+{.compile: bearSrcPath & "ssl/ssl_engine_mlkem.c".}
 
 type
   ConstPtrConstPtrSslrecInClass* {.importc: "const br_sslrec_in_class *const *", header: "bearssl_ssl.h", bycopy.} = pointer
@@ -69,6 +68,10 @@ const
 
 const
   TLS12* = 0x0303
+
+
+const
+  TLS13* = 0x0304
 
 
 const
@@ -189,6 +192,10 @@ const
 
 const
   ERR_IO* = 31
+
+
+const
+  ERR_KEY_LIMIT* = 32
 
 
 const
@@ -449,6 +456,10 @@ var sslrecInCcmVtable* {.importc: "br_sslrec_in_ccm_vtable", header: "bearssl_ss
 var sslrecOutCcmVtable* {.importc: "br_sslrec_out_ccm_vtable", header: "bearssl_ssl.h".}: SslrecOutCcmClass
 
 
+const
+  TLS13_MAX_TICKET* = 512
+
+
 type
   SslSessionParameters* {.importc: "br_ssl_session_parameters",
                          header: "bearssl_ssl.h", bycopy.} = object
@@ -457,6 +468,15 @@ type
     version* {.importc: "version".}: uint16
     cipherSuite* {.importc: "cipher_suite".}: uint16
     masterSecret* {.importc: "master_secret".}: array[48, byte]
+    ticketLen* {.importc: "ticket_len".}: uint16
+    ticketAgeAdd* {.importc: "ticket_age_add".}: uint32
+    ticketLifetime* {.importc: "ticket_lifetime".}: uint32
+    ticket* {.importc: "ticket".}: array[TLS13_MAX_TICKET, byte]
+    ticketIssued* {.importc: "ticket_issued".}: uint32
+    policyId* {.importc: "policy_id".}: uint32
+    certAuthed* {.importc: "cert_authed".}: byte
+    issuedValid* {.importc: "issued_valid".}: byte
+    certHash* {.importc: "cert_hash".}: array[32, byte]
 
 
 
@@ -465,22 +485,41 @@ const
 
 
 type
+  Tls13KemClass* {.importc: "br_tls13_kem_class", header: "bearssl_ssl.h", bycopy.} = object
+    keygen* {.importc: "keygen".}: proc (work: pointer; workLen: csize_t; pk: pointer;
+                                     sk: pointer; seed: ConstPointer): cint {.importcFunc.}
+    encaps* {.importc: "encaps".}: proc (work: pointer; workLen: csize_t; ct: pointer;
+                                     ss: pointer; pk: ConstPointer;
+                                     coins: ConstPointer): cint {.importcFunc.}
+    decaps* {.importc: "decaps".}: proc (work: pointer; workLen: csize_t; ss: pointer;
+                                     ct: ConstPointer; sk: ConstPointer): cint {.
+        importcFunc.}
+
+
+
+type
   INNER_C_UNION_bearssl_ssl_8* {.importc: "br_ssl_engine_context::no_name",
                                    header: "bearssl_ssl.h", bycopy, union.} = object
     vtable* {.importc: "vtable".}: ptr SslrecInClass
+    vtable13* {.importc: "vtable13".}: ptr Sslrec13InClass
     cbc* {.importc: "cbc".}: SslrecInCbcContext
     gcm* {.importc: "gcm".}: SslrecGcmContext
     chapol* {.importc: "chapol".}: SslrecChapolContext
     ccm* {.importc: "ccm".}: SslrecCcmContext
+    gcm13* {.importc: "gcm13".}: Sslrec13GcmContext
+    chapol13* {.importc: "chapol13".}: Sslrec13ChapolContext
 
   INNER_C_UNION_bearssl_ssl_9* {.importc: "br_ssl_engine_context::no_name",
                                    header: "bearssl_ssl.h", bycopy, union.} = object
     vtable* {.importc: "vtable".}: ptr SslrecOutClass
+    vtable13* {.importc: "vtable13".}: ptr Sslrec13OutClass
     clear* {.importc: "clear".}: SslrecOutClearContext
     cbc* {.importc: "cbc".}: SslrecOutCbcContext
     gcm* {.importc: "gcm".}: SslrecGcmContext
     chapol* {.importc: "chapol".}: SslrecChapolContext
     ccm* {.importc: "ccm".}: SslrecCcmContext
+    gcm13* {.importc: "gcm13".}: Sslrec13GcmContext
+    chapol13* {.importc: "chapol13".}: Sslrec13ChapolContext
 
   INNER_C_STRUCT_bearssl_ssl_10* {.importc: "br_ssl_engine_context::no_name",
                                     header: "bearssl_ssl.h", bycopy.} = object
@@ -506,6 +545,9 @@ type
     oxc* {.importc: "oxc".}: csize_t
     iomode* {.importc: "iomode".}: byte
     incrypt* {.importc: "incrypt".}: byte
+    tls13In* {.importc: "tls13_in".}: byte
+    tls13Out* {.importc: "tls13_out".}: byte
+    inEnc* {.importc: "in_enc".}: byte
     shutdownRecv* {.importc: "shutdown_recv".}: byte
     recordTypeIn* {.importc: "record_type_in".}: byte
     recordTypeOut* {.importc: "record_type_out".}: byte
@@ -533,8 +575,70 @@ type
     flags* {.importc: "flags".}: uint32
     cpu* {.importc: "cpu".}: INNER_C_STRUCT_bearssl_ssl_10
     dpStack* {.importc: "dp_stack".}: array[32, uint32]
-    rpStack* {.importc: "rp_stack".}: array[32, uint32]
+    rpStack* {.importc: "rp_stack".}: array[48, uint32]
     pad* {.importc: "pad".}: array[512, byte]
+    tls13Priv* {.importc: "tls13_priv".}: array[66, byte]
+    tls13Pub* {.importc: "tls13_pub".}: array[133, byte]
+    tls13PubLen* {.importc: "tls13_pub_len".}: byte
+    tls13Curve* {.importc: "tls13_curve".}: byte
+    tls13Hlen* {.importc: "tls13_hlen".}: byte
+    tls13Ks* {.importc: "tls13_ks".}: Tls13KsContext
+    tls13Chs* {.importc: "tls13_chs".}: array[48, byte]
+    tls13Shs* {.importc: "tls13_shs".}: array[48, byte]
+    tls13Cap* {.importc: "tls13_cap".}: array[48, byte]
+    tls13Sap* {.importc: "tls13_sap".}: array[48, byte]
+    tls13Th* {.importc: "tls13_th".}: array[48, byte]
+    tls13Psk* {.importc: "tls13_psk".}: array[48, byte]
+    tls13PskLen* {.importc: "tls13_psk_len".}: byte
+    tls13PskSuite* {.importc: "tls13_psk_suite".}: uint16
+    tls13Resumed* {.importc: "tls13_resumed".}: byte
+    tls13PskIdx* {.importc: "tls13_psk_idx".}: byte
+    tls13Resm* {.importc: "tls13_resm".}: array[48, byte]
+    tls13Binder* {.importc: "tls13_binder".}: array[48, byte]
+    tls13BinderLen* {.importc: "tls13_binder_len".}: byte
+    tls13Bth256* {.importc: "tls13_bth256".}: array[32, byte]
+    tls13Bth384* {.importc: "tls13_bth384".}: array[48, byte]
+    tls13Authed* {.importc: "tls13_authed".}: byte
+    tls13NstCount* {.importc: "tls13_nst_count".}: byte
+    tls13Now* {.importc: "tls13_now".}: uint32
+    tls13NowSet* {.importc: "tls13_now_set".}: byte
+    tls13ClockReq* {.importc: "tls13_clock_req".}: byte
+    tls13ObfAge* {.importc: "tls13_obf_age".}: uint32
+    tls13Cauth* {.importc: "tls13_cauth".}: byte
+    tls13Chash* {.importc: "tls13_chash".}: Sha256Context
+    tls13ChashOn* {.importc: "tls13_chash_on".}: byte
+    tls13CertHash* {.importc: "tls13_cert_hash".}: array[32, byte]
+    tls13OutCount* {.importc: "tls13_out_count".}: uint64
+    tls13KuSoft* {.importc: "tls13_ku_soft".}: uint64
+    tls13KuHard* {.importc: "tls13_ku_hard".}: uint64
+    tls13KuEvery* {.importc: "tls13_ku_every".}: uint64
+    tls13KuEpoch* {.importc: "tls13_ku_epoch".}: uint64
+    tls13PeerCertAlgs* {.importc: "tls13_peer_cert_algs".}: uint32
+    tls13Server* {.importc: "tls13_server".}: byte
+    tls13Initial* {.importc: "tls13_initial".}: byte
+    tls13Alerts* {.importc: "tls13_alerts".}: byte
+    tls13Alert* {.importc: "tls13_alert".}: byte
+    tls13AlertWait* {.importc: "tls13_alert_wait".}: byte
+    tls13PostHs* {.importc: "tls13_post_hs".}: byte
+    tls13Neg* {.importc: "tls13_neg".}: byte
+    tls13Chx* {.importc: "tls13_chx".}: byte
+    tls13InApp* {.importc: "tls13_in_app".}: byte
+    tls13CreqLen* {.importc: "tls13_creq_len".}: byte
+    tls13Creq* {.importc: "tls13_creq".}: array[255, byte]
+    tls13Hrr* {.importc: "tls13_hrr".}: byte
+    tls13HrrGroup* {.importc: "tls13_hrr_group".}: byte
+    tls13EcdhDone* {.importc: "tls13_ecdh_done".}: byte
+    tls13HrrSuite* {.importc: "tls13_hrr_suite".}: uint16
+    tls13CookieLen* {.importc: "tls13_cookie_len".}: byte
+    tls13Cookie* {.importc: "tls13_cookie".}: array[255, byte]
+    tls13Ch1256* {.importc: "tls13_ch1_256".}: array[32, byte]
+    tls13Ch1384* {.importc: "tls13_ch1_384".}: array[48, byte]
+    tls13Tee* {.importc: "tls13_tee".}: byte
+    tls13TeeLen* {.importc: "tls13_tee_len".}: uint16
+    tls13TeeBuf* {.importc: "tls13_tee_buf".}: array[400, byte]
+    tls13Kem* {.importc: "tls13_kem".}: ptr Tls13KemClass
+    tls13HyBuf* {.importc: "tls13_hy_buf".}: ptr byte
+    tls13Hy* {.importc: "tls13_hy".}: byte
     hbufIn* {.importc: "hbuf_in".}: ptr byte
     hbufOut* {.importc: "hbuf_out".}: ptr byte
     savedHbufOut* {.importc: "saved_hbuf_out".}: ptr byte
@@ -575,6 +679,7 @@ type
     iccmOut* {.importc: "iccm_out".}: ptr SslrecOutCcmClass
     iec* {.importc: "iec".}: ptr EcImpl
     irsavrfy* {.importc: "irsavrfy".}: RsaPkcs1Vrfy
+    irsapssvrfy* {.importc: "irsapssvrfy".}: RsaPssVrfy
     iecdsa* {.importc: "iecdsa".}: EcdsaVrfy
 
 
@@ -706,6 +811,9 @@ proc sslEngineGetEc*(cc: var SslEngineContext): ptr EcImpl {.importcFunc,
 proc sslEngineSetRsavrfy*(cc: var SslEngineContext; irsavrfy: RsaPkcs1Vrfy) {.importcFunc,
     importc: "br_ssl_engine_set_rsavrfy", header: "bearssl_ssl.h".}
 
+proc sslEngineSetRsapssvrfy*(cc: var SslEngineContext; irsapss: RsaPssVrfy) {.importcFunc,
+    importc: "br_ssl_engine_set_rsapssvrfy", header: "bearssl_ssl.h".}
+
 proc sslEngineSetDefaultRsavrfy*(cc: var SslEngineContext) {.importcFunc,
     importc: "br_ssl_engine_set_default_rsavrfy", header: "bearssl_ssl.h".}
 
@@ -746,6 +854,36 @@ proc sslEngineGetSessionParameters*(cc: var SslEngineContext;
 proc sslEngineSetSessionParameters*(cc: var SslEngineContext;
                                    pp: ptr SslSessionParameters) {.importcFunc,
     importc: "br_ssl_engine_set_session_parameters", header: "bearssl_ssl.h".}
+
+proc sslEngineTls13Resumed*(cc: var SslEngineContext): cint {.importcFunc,
+    importc: "br_ssl_engine_tls13_resumed", header: "bearssl_ssl.h".}
+
+proc sslEngineSetTls13Time*(cc: var SslEngineContext; seconds: uint32) {.importcFunc,
+    importc: "br_ssl_engine_set_tls13_time", header: "bearssl_ssl.h".}
+
+proc sslEngineSetTls13KeyUpdateInterval*(cc: var SslEngineContext; records: uint64) {.
+    importcFunc, importc: "br_ssl_engine_set_tls13_key_update_interval",
+    header: "bearssl_ssl.h".}
+
+const
+  SSL_TLS13_MLKEM768_WORK_LEN* = (1216 + 2400 + MLKEM768_WORK_LEN)
+
+
+proc sslEngineSetTls13Mlkem768*(cc: var SslEngineContext; work: pointer;
+                               workLen: csize_t): cint {.importcFunc,
+    importc: "br_ssl_engine_set_tls13_mlkem768", header: "bearssl_ssl.h".}
+
+proc sslEngineGetTls13PeerCertSigAlgs*(cc: var SslEngineContext): uint32 {.importcFunc,
+    importc: "br_ssl_engine_get_tls13_peer_cert_sig_algs", header: "bearssl_ssl.h".}
+
+proc sslEngineSetTls13ClockRequired*(cc: var SslEngineContext; required: cint) {.
+    importcFunc, importc: "br_ssl_engine_set_tls13_clock_required",
+    header: "bearssl_ssl.h".}
+
+proc sslEngineTls13ClientCertHash*(cc: var SslEngineContext; `out`: ptr byte): cint {.
+    importcFunc, importc: "br_ssl_engine_tls13_client_cert_hash", header: "bearssl_ssl.h".}
+proc sslEngineTls13TicketCount*(cc: var SslEngineContext): cuint {.importcFunc,
+    importc: "br_ssl_engine_tls13_ticket_count", header: "bearssl_ssl.h".}
 
 proc sslEngineGetEcdheCurve*(cc: var SslEngineContext): cint {.importcFunc,
     importc: "br_ssl_engine_get_ecdhe_curve", header: "bearssl_ssl.h".}
@@ -859,6 +997,13 @@ type
     doSign* {.importc: "do_sign".}: proc (pctx: ConstPtrPtrSslClientCertificateClass;
                                       hashId: cint; hvLen: csize_t;
                                       data: ptr byte; len: csize_t): csize_t {.importcFunc.}
+    choose13* {.importc: "choose13".}: proc (
+        pctx: ConstPtrPtrSslClientCertificateClass; cc: ConstPtrSslClientContext;
+        sigAlgs: uint32; choices: ptr SslClientCertificate) {.importcFunc.}
+    doSign13* {.importc: "do_sign13".}: proc (
+        pctx: ConstPtrPtrSslClientCertificateClass; hashId: cint;
+        rng: PrngClassPointerConst; hv: ConstPtrByte; hvLen: csize_t; sig: ptr byte;
+        sigLen: csize_t): csize_t {.importcFunc.}
 
 
 
@@ -869,6 +1014,8 @@ type
     chainLen* {.importc: "chain_len".}: csize_t
     sk* {.importc: "sk".}: ptr RsaPrivateKey
     irsasign* {.importc: "irsasign".}: RsaPkcs1Sign
+    irsapss* {.importc: "irsapss".}: RsaPssSign
+    mhash* {.importc: "mhash".}: ptr MultihashContext
 
 
 
@@ -996,6 +1143,12 @@ type
     doSign* {.importc: "do_sign".}: proc (pctx: ConstPtrPtrSslServerPolicyClass;
                                       algoId: cuint; data: ptr byte;
                                       hvLen: csize_t; len: csize_t): csize_t {.importcFunc.}
+    choose13* {.importc: "choose13".}: proc (pctx: ConstPtrPtrSslServerPolicyClass;
+        cc: ConstPtrSslServerContext; sigAlgs: uint32;
+        choices: ptr SslServerChoices): cint {.importcFunc.}
+    doSign13* {.importc: "do_sign13".}: proc (pctx: ConstPtrPtrSslServerPolicyClass;
+        hf: ConstPtrHashClass; rng: PrngClassPointerConst; hv: ConstPtrByte;
+        hvLen: csize_t; sig: ptr byte; sigLen: csize_t): csize_t {.importcFunc.}
 
 
 
@@ -1008,6 +1161,7 @@ type
     allowedUsages* {.importc: "allowed_usages".}: cuint
     irsacore* {.importc: "irsacore".}: RsaPrivate
     irsasign* {.importc: "irsasign".}: RsaPkcs1Sign
+    irsapss* {.importc: "irsapss".}: RsaPssSign
 
 
 
@@ -1063,6 +1217,7 @@ type
     eng* {.importc: "eng".}: SslEngineContext
     clientMaxVersion* {.importc: "client_max_version".}: uint16
     cacheVtable* {.importc: "cache_vtable".}: SslSessionCacheClassPointerConst
+    tls13PolicyId* {.importc: "tls13_policy_id".}: uint32
     clientSuites* {.importc: "client_suites".}: array[MAX_CIPHER_SUITES,
         SuiteTranslated]
     clientSuitesNum* {.importc: "client_suites_num".}: byte
@@ -1089,6 +1244,9 @@ proc sslSessionCacheLruInit*(cc: var SslSessionCacheLru; store: ptr byte;
 
 proc sslSessionCacheLruForget*(cc: var SslSessionCacheLru; id: ConstPtrByte) {.importcFunc,
     importc: "br_ssl_session_cache_lru_forget", header: "bearssl_ssl.h".}
+
+proc sslSessionCacheLruWipe*(cc: var SslSessionCacheLru) {.importcFunc,
+    importc: "br_ssl_session_cache_lru_wipe", header: "bearssl_ssl.h".}
 
 
 
@@ -1168,6 +1326,9 @@ proc sslServerSetTrustAnchorNamesAlt*(cc: var SslServerContext;
 proc sslServerSetCache*(cc: var SslServerContext;
                        vtable: SslSessionCacheClassPointerConst) {.importcFunc,
     importc: "br_ssl_server_set_cache", header: "bearssl_ssl.h".}
+
+proc sslServerSetTls13PolicyId*(cc: var SslServerContext; id: uint32) {.importcFunc,
+    importc: "br_ssl_server_set_tls13_policy_id", header: "bearssl_ssl.h".}
 
 proc sslServerReset*(cc: var SslServerContext): cint {.importcFunc,
     importc: "br_ssl_server_reset", header: "bearssl_ssl.h".}
@@ -1329,6 +1490,12 @@ const
   TLS_ECDHE_PSK_WITH_CHACHA20_POLY1305_SHA256* = 0xCCAC
   TLS_DHE_PSK_WITH_CHACHA20_POLY1305_SHA256* = 0xCCAD
   TLS_RSA_PSK_WITH_CHACHA20_POLY1305_SHA256* = 0xCCAE
+
+
+const
+  TLS13_AES_128_GCM_SHA256* = 0x1301
+  TLS13_AES_256_GCM_SHA384* = 0x1302
+  TLS13_CHACHA20_POLY1305_SHA256* = 0x1303
 
 
 const

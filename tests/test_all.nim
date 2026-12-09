@@ -6,4 +6,5 @@ import
   test_import,
   test_pem,
   test_rand,
-  test_rsa
+  test_rsa,
+  test_tls13
