@@ -1,0 +1,98 @@
+name: macOS
+
+# macOS on Apple silicon: `nimble test_asan` and `nimble test`, as ci.yml runs them elsewhere. It is
+# not a condition of a merge or of a release: GitHub often has no macOS runner, and then the job is
+# cancelled without running.
+# - pull requests and master: it runs, for information (the Nim versions of ci.yml).
+# - every 6 hours: it builds the latest release with Homebrew's Nim, until one run passes; then the
+#   commit status "macOS build" on the release's commit says so, and that release is not built
+#   again. A run that failed (not one that had no runner) opens an issue, or leaves the open one.
+#   The logic is in .github/scripts/macos_release.py.
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name != 'schedule'
+    uses: status-im/nimbus-common-workflow/.github/workflows/common.yml@main
+    with:
+      targets: '["macos-arm64"]'
+      test-command: |
+        nimble test_asan
+        nimble test
+
+  pick:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: read
+    outputs:
+      ref: ${{ steps.p.outputs.ref }}
+      sha: ${{ steps.p.outputs.sha }}
+      tag: ${{ steps.p.outputs.tag }}
+      skip: ${{ steps.p.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: p
+        name: What to build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/macos_release.py pick
+
+  release:
+    needs: pick
+    if: needs.pick.outputs.skip == 'false'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.pick.outputs.ref }}
+          submodules: true
+          persist-credentials: false
+      - name: Nim
+        run: brew install nim
+      - name: Versions
+        run: nim --version
+      - name: Dependencies
+        run: nimble --useSystemNim install -y --depsOnly
+      - name: Tests with ASan and UBSan
+        run: nimble test_asan
+      - name: Tests
+        run: nimble test
+
+  # only for the run of a release: record a pass, or report a failure
+  report:
+    needs: [pick, release]
+    if: always() && github.event_name == 'schedule' && needs.pick.outputs.skip == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Status or issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.release.result }}
+          TAG: ${{ needs.pick.outputs.tag }}
+          SHA: ${{ needs.pick.outputs.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 .github/scripts/macos_release.py report

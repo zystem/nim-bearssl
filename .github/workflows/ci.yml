@@ -6,10 +6,13 @@ on:
   pull_request:
   workflow_dispatch:
 
+# macOS is not here: GitHub often has no macOS runner, and a job that never starts must not hold up
+# a merge or a release. It runs in macos.yml, for information and on each release.
 jobs:
   build:
     uses: status-im/nimbus-common-workflow/.github/workflows/common.yml@main
     with:
+      targets: '["linux-amd64", "linux-arm64", "linux-i386", "windows-amd64"]'
       test-command: |
         nimble test_asan
         nimble test
