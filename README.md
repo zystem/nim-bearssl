@@ -52,7 +52,19 @@ nimble install bearssl
 
 ## Developer notes
 
-When updating the library, `regenerate.sh` uses `c2nim` to regenerate the RAW ABI files in `bearssl/abi/`. Adjustments to the mapping are made in `regenerate.sh`, not in the generated files.
+When updating the library, `regenerate.py` regenerates the RAW ABI files in `bearssl/abi/` from the headers in `bearssl/csources/inc`. Adjustments to the mapping are made in `regenerate.py`, not in the generated files. It reads the declarations from clang's AST as JSON and the macros from the header text; it needs Python 3.8 or later and clang (9 or later, `CLANG=` picks one):
+
+```sh
+python3 regenerate.py
+```
+
+```
+regenerate.py: 16 files, 0 written
+```
+
+(`0 written` when nothing changed; after a move of `bearssl/csources` it counts the files it rewrote.) The CI job `Regenerate` runs `python3 regenerate.py --check`, which writes nothing and fails when a file in `bearssl/abi/` is not what the generator makes.
+
+Before 2026-12-09 the files were made by `regenerate.sh` with c2nim 0.9.18. `regenerate.py` gives the same declarations (names, types, pragmas; 1075 of them, checked one by one on BearSSL `v0.6.1-tls13.3`); only the layout changed: one `const` section, then templates, one `type` section, variables and procs. Run with clang 18 only; other clang versions were not run.
 
 When adding new convenience functions, these should be added to `bearssl/` instead of the generated files.
 

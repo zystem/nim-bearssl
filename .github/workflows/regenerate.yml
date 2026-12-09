@@ -1,0 +1,43 @@
+## Nim-BearSSL
+## Copyright (c) 2026 Status Research & Development GmbH
+## Licensed under either of
+##  * Apache License, version 2.0, ([LICENSE-APACHE](LICENSE-APACHE))
+##  * MIT license ([LICENSE-MIT](LICENSE-MIT))
+## at your option.
+## This file may not be copied, modified, or distributed except according to
+## those terms.
+
+# bearssl/abi/*.nim must be what regenerate.py makes from the headers of
+# bearssl/csources: a move of the submodule or a change of the generator that is
+# not followed by a run of regenerate.py fails here.
+name: Regenerate
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - name: Tools
+        run: |
+          clang --version
+          python3 --version
+
+      - name: Generated files are up to date
+        run: python3 regenerate.py --check --junit build/junit/regenerate.xml
+
+      - name: Result file is complete
+        if: always()
+        run: python3 -c "import xml.etree.ElementTree as E; r = E.parse('build/junit/regenerate.xml').getroot(); n = len(list(r.iter('testcase'))); assert n > 0, 'no test cases'; print(n, 'cases')"
