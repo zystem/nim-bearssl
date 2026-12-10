@@ -5,7 +5,7 @@
   macos_release.py report  after the build: a commit status on a pass, an issue on a failure
 
 A release that has the commit status "macOS build" = success is not built again. A build that
-did not run (no runner: cancelled or skipped) does nothing; the next try is in 6 hours.
+did not run (no runner: cancelled or skipped) does nothing; the next try is in 1 hour.
 
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL (default https://api.github.com),
 GITHUB_OUTPUT (pick); RESULT, TAG, SHA, RUN_URL (report).
@@ -98,14 +98,14 @@ def report() -> None:
             issue = api("POST", f"/repos/{repo}/issues", {
                 "title": title,
                 "body": f"`nimble test_asan` or `nimble test` of {tag} failed on macOS "
-                        f"(Apple silicon): {run_url}. The run is repeated every 6 hours "
+                        f"(Apple silicon): {run_url}. The run is repeated every hour "
                         "until one passes.",
             })
             print(f"opened issue #{issue['number']}")
         sys.exit(1)
     else:
         print(f"the macOS job ended as '{result}' (no runner, most likely): "
-              "the next try is in 6 hours")
+              "the next try is in 1 hour")
 
 
 if __name__ == "__main__":

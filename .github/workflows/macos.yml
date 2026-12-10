@@ -4,7 +4,7 @@ name: macOS
 # not a condition of a merge or of a release: GitHub often has no macOS runner, and then the job is
 # cancelled without running.
 # - pull requests and master: it runs, for information (the Nim versions of ci.yml).
-# - every 6 hours: it builds the latest release with Homebrew's Nim, until one run passes; then the
+# - every hour: it builds the latest release with Homebrew's Nim, until one run passes; then the
 #   commit status "macOS build" on the release's commit says so, and that release is not built
 #   again. A run that failed (not one that had no runner) opens an issue, or leaves the open one.
 #   The logic is in .github/scripts/macos_release.py.
@@ -14,7 +14,7 @@ on:
       - master
   pull_request:
   schedule:
-    - cron: "41 */6 * * *"
+    - cron: "41 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -57,6 +57,10 @@ jobs:
     if: needs.pick.outputs.skip == 'false'
     runs-on: macos-latest
     timeout-minutes: 90
+    # a run that still waits for a runner is not joined by the next one: one build at a time
+    concurrency:
+      group: macos-release
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
         with:
