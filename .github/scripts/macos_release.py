@@ -6,9 +6,10 @@
 
 A release that has the commit status "macOS build" = success is not built again. A build that
 did not run (no runner: cancelled or skipped) does nothing; the next try is in 1 hour.
+A run started by hand with a release tag (RELEASE) builds that release, whatever its statuses.
 
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL (default https://api.github.com),
-GITHUB_OUTPUT (pick); RESULT, TAG, SHA, RUN_URL (report).
+GITHUB_OUTPUT, RELEASE (optional) (pick); RESULT, TAG, SHA, RUN_URL (report).
 """
 
 import json
@@ -53,8 +54,21 @@ def output(**values: str) -> None:
             f.write(f"{k}={v}\n")
 
 
+def pick_given(repo: str, tag: str) -> None:
+    """A release named by hand (workflow_dispatch): built even if it has a pass already."""
+    if api("GET", f"/repos/{repo}/releases/tags/{urllib.parse.quote(tag, safe='')}") is None:
+        sys.exit(f"macos_release.py: {tag} is not a release of {repo}")
+    commit = api("GET", f"/repos/{repo}/commits/{urllib.parse.quote(tag, safe='')}")
+    print(f"release {tag} ({commit['sha']}) is built because it was asked for")
+    output(ref=tag, sha=commit["sha"], tag=tag, skip="false")
+
+
 def pick() -> None:
     repo = env("GITHUB_REPOSITORY")
+    given = os.environ.get("RELEASE", "").strip()
+    if given:
+        pick_given(repo, given)
+        return
     release = api("GET", f"/repos/{repo}/releases/latest")
     if release is None:
         print("no release yet: nothing to build")
