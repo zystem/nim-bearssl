@@ -8,6 +8,8 @@ name: macOS
 #   commit status "macOS build" on the release's commit says so, and that release is not built
 #   again. A run that failed (not one that had no runner) opens an issue, or leaves the open one.
 #   The logic is in .github/scripts/macos_release.py.
+# - by hand: "Run workflow" with a release tag builds that release in the same way (even if it
+#   has a pass already) and records the result; with the field empty it builds the branch.
 on:
   push:
     branches:
@@ -16,13 +18,18 @@ on:
   schedule:
     - cron: "41 * * * *"
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Tag of a release to build and record (empty: build this branch, for information)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
   build:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && inputs.release == ''
     uses: status-im/nimbus-common-workflow/.github/workflows/common.yml@main
     with:
       targets: '["macos-arm64"]'
@@ -31,7 +38,7 @@ jobs:
         nimble test
 
   pick:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || inputs.release != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -50,6 +57,7 @@ jobs:
         name: What to build
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
         run: python3 .github/scripts/macos_release.py pick
 
   release:
@@ -81,7 +89,7 @@ jobs:
   # only for the run of a release: record a pass, or report a failure
   report:
     needs: [pick, release]
-    if: always() && github.event_name == 'schedule' && needs.pick.outputs.skip == 'false'
+    if: always() && needs.pick.outputs.skip == 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
