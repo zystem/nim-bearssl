@@ -356,7 +356,7 @@ suite "Wycheproof":
         var be = scalar
         for i in 0 ..< 32:
           be[i] = scalar[31 - i]
-        let r = ecC25519M64Get().mul(addr point[0], 32, unsafeAddr be[0], 32, cint(EC_curve25519))
+        let r = ecGetDefault().mul(addr point[0], 32, unsafeAddr be[0], 32, cint(EC_curve25519))
         let ok = r == 1 and point == shared
         t.record(tc["tcId"].getInt, tc["result"].getStr, tc["flags"], ok, tc["comment"].getStr)
     report "X25519", t
