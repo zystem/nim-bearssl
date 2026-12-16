@@ -50,7 +50,7 @@ jobs:
       tag: ${{ steps.p.outputs.tag }}
       skip: ${{ steps.p.outputs.skip }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - id: p
@@ -70,7 +70,7 @@ jobs:
       group: macos-release
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ needs.pick.outputs.ref }}
           submodules: true
@@ -97,7 +97,7 @@ jobs:
       statuses: write
       issues: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - name: Status or issue

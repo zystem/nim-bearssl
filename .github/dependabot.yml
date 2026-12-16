@@ -1,0 +1,11 @@
+# Dependabot keeps the actions (pinned by hash) up to date. It does not read nimble: the Nim
+# dependencies are pinned in bearssl.nimble, and the C sources by the submodule
+# bearssl/csources (a line in bearssl/csources.versions for each move).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"
