@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 # macOS is not here: GitHub often has no macOS runner, and a job that never starts must not hold up
 # a merge or a release. It runs in macos.yml, for information and on each release.
 jobs:
