@@ -34,6 +34,8 @@ jobs:
         with:
           nim-version: "2.2.12"
           repo-token: ${{ github.token }}
+      - name: Refresh the package index
+        run: sudo apt-get update
       - name: Install Valgrind
         run: sudo apt-get install -y valgrind
       - name: Dependencies
