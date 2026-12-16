@@ -117,9 +117,20 @@ when isMainModule:
   var states = newSeq[CaseState](cases.len)
   var spent = 0.0  # seconds really spent in timed batches
   let wall0 = getMonoTime()
+  var lastBeat = 0.0
   while float(inNanoseconds(getMonoTime() - wall0)) / 1e9 < float(seconds):
     for ci in todo:
       spent += runBatch(ci, states[ci])
+    # a line every ten minutes: a runner that kills a silent step (Buildbot) sees that the run lives
+    let elapsed = float(inNanoseconds(getMonoTime() - wall0)) / 1e9
+    if elapsed - lastBeat >= 600.0:
+      lastBeat = elapsed
+      var worst = 0.0
+      for ci in todo:
+        if not cases[ci].leaky: worst = max(worst, states[ci].maxT)
+      echo "dudect: ", formatFloat(elapsed / 3600.0, ffDecimal, 2), " of ", formatFloat(float(seconds) / 3600.0, ffDecimal, 2),
+           " hours; highest |t| of the cases that must not leak: ", formatFloat(worst, ffDecimal, 1)
+      stdout.flushFile
   let wall = float(inNanoseconds(getMonoTime() - wall0)) / 1e9
   var suite = newElement("testsuite")
   var failed = 0

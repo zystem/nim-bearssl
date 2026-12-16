@@ -122,6 +122,18 @@ proc validSecret*(seed: byte): Secret =
 
 const fixedSeed* = 7'u8
 
+var burnSink: uint64
+
+proc burn() {.noinline.} =
+  ## Work that the compiler cannot drop (it writes a global): each byte that matches costs this,
+  ## so the leak does not depend on how the compiler turns the loop below into code.
+  var x = burnSink + 0x9E3779B97F4A7C15'u64
+  for _ in 0 ..< 64:
+    x = x xor (x shl 13)
+    x = x xor (x shr 7)
+    x = x xor (x shl 17)
+  burnSink = x
+
 proc leakyCompare(sec: var Secret) =
   # compares with the fixed class of dudect: that class runs the whole loop, the random one stops
   # at the first byte
@@ -131,6 +143,7 @@ proc leakyCompare(sec: var Secret) =
     if sec[i] != reference[i]:
       same = false
       break
+    burn()
   var v = cint(same)
   publish(addr v, 4)
 
