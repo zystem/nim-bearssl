@@ -7,5 +7,6 @@ import
   test_pem,
   test_rand,
   test_rsa,
+  test_timecop_filter,
   test_tls13,
   test_wycheproof

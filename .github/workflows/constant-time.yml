@@ -1,0 +1,76 @@
+name: Constant time
+
+# TIMECOP (Valgrind) on every pull request: the secret of each primitive that the wrapper calls is
+# marked undefined, and a branch or an index that depends on it is an error. dudect (a statistical
+# timing test) runs for hours once a week and on request, on GitHub, never on a laptop. See
+# tests/ct/README.md.
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  schedule:
+    - cron: "37 3 * * 6"
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "hours of dudect (0 = none)"
+        default: "2"
+
+permissions:
+  contents: read
+
+jobs:
+  timecop:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: jiro4989/setup-nim-action@ffdfa74c59695df1548c2048caf44dc1c60220a3 # v2.5.2
+        with:
+          nim-version: "2.2.12"
+          repo-token: ${{ github.token }}
+      - name: Refresh the package index
+        run: sudo apt-get update
+      - name: Install Valgrind
+        run: sudo apt-get install -y valgrind
+      - name: Dependencies
+        run: nimble --useSystemNim install -y --depsOnly
+      - name: TIMECOP
+        run: nimble --useSystemNim test_timecop
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: timecop-junit
+          path: build/junit/ct-timecop.xml
+          retention-days: 30
+
+  dudect:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.hours != '0')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 600
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: jiro4989/setup-nim-action@ffdfa74c59695df1548c2048caf44dc1c60220a3 # v2.5.2
+        with:
+          nim-version: "2.2.12"
+          repo-token: ${{ github.token }}
+      - name: Dependencies
+        run: nimble --useSystemNim install -y --depsOnly
+      - name: dudect
+        env:
+          HOURS: ${{ inputs.hours || '2' }}
+        run: python3 .github/scripts/run_dudect.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: dudect-junit
+          path: build/junit/ct-dudect.xml
+          retention-days: 90
