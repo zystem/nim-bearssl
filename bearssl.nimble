@@ -76,3 +76,31 @@ task test_asan, "Run all tests with ASAN":
     for args in testArguments:
       runXml args & asanArgs, "tests/test_all", "test_all-asan-" & args.replace("-d:", "")
     checkJunit()
+
+# Constant-time tests (Linux with Valgrind; tests/ct). TIMECOP marks the secret of each primitive
+# as undefined for Valgrind's memcheck: a branch or an index that depends on it is an error. The
+# verdict is the JUnit XML that tools/run_timecop writes; nothing is skipped when Valgrind is
+# missing, the run fails and says so.
+task test_timecop, "Run the TIMECOP constant-time tests under Valgrind":
+  mkDir("build/junit")
+  let xml = "build/junit/ct-timecop.xml"
+  rmFile(xml)
+  # optimised and with debug info, as a release is, so that the frames name file and line
+  build "-d:release --passC:-g --debugger:native --mm:orc", "tests/ct/timecop.nim"
+  build "", "tools/run_timecop.nim"
+  exec quoteShell("build/run_timecop") & " " & quoteShell("build/timecop") & " " & quoteShell(xml)
+  junitFiles.add xml
+  checkJunit()
+
+# dudect: a statistical timing test of the same primitives. A short run is a smoke test (the control
+# must show a leak); the long run (hours) is the scheduled job of .github/workflows/constant-time.yml
+# and never runs on a laptop. DUDECT_SECONDS sets the time; the report says how much really ran.
+task test_dudect, "Run the dudect timing tests (DUDECT_SECONDS, default 120)":
+  mkDir("build/junit")
+  let xml = "build/junit/ct-dudect.xml"
+  rmFile(xml)
+  build "-d:release --passC:-g --mm:orc", "tests/ct/dudect.nim"
+  exec quoteShell("build/dudect") & " " & quoteShell("--seconds=" & getEnv("DUDECT_SECONDS", "120")) &
+       " " & quoteShell("--junit=" & xml)
+  junitFiles.add xml
+  checkJunit()
