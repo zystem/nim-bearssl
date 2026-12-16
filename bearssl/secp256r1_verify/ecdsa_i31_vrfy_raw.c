@@ -57,9 +57,13 @@ secp256r1_i31_vrfy_raw(
   cd = &br_secp256r1;
 
 	/*
-	 * Signature length must be even.
+	 * Signature length must be exactly 2 * the length of the curve
+	 * order (64 bytes): r and s are fixed-size. (BearSSL's own
+	 * br_ecdsa_i31_vrfy_raw takes any even length and accepts values
+	 * padded with leading zeros; Wycheproof marks such signatures
+	 * invalid.)
 	 */
-	if (sig_len & 1) {
+	if (sig_len != (cd->order_len << 1)) {
 		return 0;
 	}
 	rlen = sig_len >> 1;
