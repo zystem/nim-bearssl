@@ -1,0 +1,2 @@
+# Pinned vectors are hashed (tests/wycheproof/LOCK): never convert line endings.
+tests/wycheproof/* -text

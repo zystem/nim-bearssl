@@ -24,6 +24,13 @@
 
 #include "inner.h"
 
+/*
+ * The 64-bit code below needs 128-bit integers (BR_INT128) or _umul128
+ * (BR_UMUL128). Without them (32-bit targets) the field functions have
+ * no body, so the fallback at the end of the file is used instead.
+ */
+#if BR_INT128 || BR_UMUL128
+
 #if BR_UMUL128
 #include <intrin.h>
 #endif
@@ -1473,3 +1480,36 @@ ec_p256_m64_muladd(unsigned char *A, size_t len,
 	r &= ~(s & t);
 	return r;
 }
+
+#else
+
+/*
+ * 32-bit fallback: the same x*A + y*G on the 31-bit-limb implementation of
+ * BearSSL. Its muladd cannot take y == 0 (h == 0 or h == N give y == 0), so
+ * that case is a plain multiplication, like the patch above.
+ */
+static uint32_t
+iszero(const unsigned char *x, size_t len)
+{
+	uint32_t z;
+	size_t u;
+
+	z = 0;
+	for (u = 0; u < len; u++) {
+		z |= (uint32_t)x[u];
+	}
+	return ~(z | -z) >> 31;
+}
+
+uint32_t
+ec_p256_m64_muladd(unsigned char *A, size_t len,
+	const unsigned char *x, size_t xlen,
+	const unsigned char *y, size_t ylen, int curve)
+{
+	if (iszero(y, ylen)) {
+		return br_ec_p256_m31.mul(A, len, x, xlen, curve);
+	}
+	return br_ec_p256_m31.muladd(A, NULL, len, x, xlen, y, ylen, curve);
+}
+
+#endif
