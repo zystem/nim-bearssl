@@ -1,6 +1,7 @@
 ## Runs the Wycheproof vectors (tests/wycheproof/, pinned in tests/wycheproof/LOCK) against the
 ## wrapper: ECDSA P-256 (raw r||s, both this fork's patched verify and BearSSL's own, and DER),
-## HMAC-SHA-256 and HKDF-SHA-256.
+## HMAC and HKDF with SHA-256 and SHA-384, AES-GCM, ChaCha20-Poly1305, X25519, and raw ECDH on
+## P-256, P-384 and P-521 (the default implementation and br_ec_prime_i31).
 ##
 ## `valid` must succeed and `invalid` must be refused. `acceptable` needs a decision recorded in
 ## `decisions` below for each of its flags; a vector with none fails the run (never a silent pass).
@@ -132,6 +133,111 @@ proc report(name: string, t: Tally) =
   for f in t.failures:
     echo "  FAIL ", f
 
+proc runHmac(file, label: string, vtable: ptr HashClass, maxBits: int): bool =
+  let doc = loadVectors(file)
+  var t: Tally
+  for group in doc["testGroups"]:
+    let tagBits = group["tagSize"].getInt
+    if tagBits mod 8 != 0 or tagBits == 0 or tagBits > maxBits:
+      for _ in group["tests"]:
+        t.skip "tag size is " & $tagBits & " bits"
+      continue
+    let tagLen = tagBits div 8
+    for tc in group["tests"]:
+      let
+        key = unhex(tc["key"].getStr)
+        msg = unhex(tc["msg"].getStr)
+        tag = unhex(tc["tag"].getStr)
+      var
+        kc: HmacKeyContext
+        ctx: HmacContext
+        outBuf: array[64, byte]  # the longest hash we test is 48 bytes
+      hmacKeyInit(kc, vtable, (if key.len > 0: unsafeAddr key[0] else: noData), csize_t key.len)
+      hmacInit(ctx, kc, csize_t tagLen)
+      if msg.len > 0:
+        hmacUpdate(ctx, unsafeAddr msg[0], csize_t msg.len)
+      let n = int(hmacOut(ctx, addr outBuf[0]))
+      var same = n == tagLen and tag.len == tagLen
+      if same:
+        for i in 0 ..< tagLen:
+          if outBuf[i] != tag[i]: same = false
+      t.record(tc["tcId"].getInt, tc["result"].getStr, tc["flags"], same, tc["comment"].getStr)
+  report label, t
+  result = t.failures.len == 0
+
+
+proc runHkdf(file, label: string, vtable: ptr HashClass): bool =
+  let doc = loadVectors(file)
+  var t: Tally
+  for group in doc["testGroups"]:
+    for tc in group["tests"]:
+      let
+        ikm = unhex(tc["ikm"].getStr)
+        salt = unhex(tc["salt"].getStr)
+        info = unhex(tc["info"].getStr)
+        okm = unhex(tc["okm"].getStr)
+        size = tc["size"].getInt
+      var
+        hc: HkdfContext
+        outBuf = newSeq[byte](max(size, 1))
+      hkdfInit(hc, vtable, (if salt.len > 0: unsafeAddr salt[0] else: addr hkdfNoSalt),
+               csize_t salt.len)
+      if ikm.len > 0:
+        hkdfInject(hc, unsafeAddr ikm[0], csize_t ikm.len)
+      hkdfFlip(hc)
+      let n = int(hkdfProduce(hc, (if info.len > 0: unsafeAddr info[0] else: noData), csize_t info.len,
+                              addr outBuf[0], csize_t size))
+      # refused = produced fewer bytes than asked (the limit is 255 times the hash length)
+      var same = n == size and okm.len == size
+      if same:
+        for i in 0 ..< size:
+          if outBuf[i] != okm[i]: same = false
+      t.record(tc["tcId"].getInt, tc["result"].getStr, tc["flags"], same, tc["comment"].getStr)
+  report label, t
+  result = t.failures.len == 0
+
+
+proc runEcdh(file, label: string, implName: string, impl: ptr EcImpl): bool =
+  ## Raw ECDH through the EC implementation's `mul`: the peer's uncompressed point times the private
+  ## scalar, and the X coordinate of the result is the shared secret. BearSSL's `mul` checks that the
+  ## point is on the curve (and not the point at infinity) and returns 0 if not, so every `invalid`
+  ## vector (invalid curve, wrong curve, bad encoding) must be refused. It has no point
+  ## decompression: a valid or acceptable compressed point is counted as skipped, with that reason.
+  let doc = loadVectors(file)
+  var t: Tally
+  for group in doc["testGroups"]:
+    let curve = case group["curve"].getStr
+      of "secp256r1": cint(EC_secp256r1)
+      of "secp384r1": cint(EC_secp384r1)
+      of "secp521r1": cint(EC_secp521r1)
+      else: cint(-1)
+    for tc in group["tests"]:
+      if curve < 0:
+        t.skip "curve " & group["curve"].getStr & " is not one of P-256, P-384, P-521"
+        continue
+      var
+        point = unhex(tc["public"].getStr)
+        scalar = unhex(tc["private"].getStr)
+        shared = unhex(tc["shared"].getStr)
+      let expected = tc["result"].getStr
+      if expected != "invalid" and point.len > 0 and point[0] in {2'u8, 3'u8}:
+        t.skip "compressed point: BearSSL does not decode them"
+        continue
+      # Wycheproof writes the private value as a signed integer: a leading 00 byte when the top bit is
+      # set (33 bytes for P-256). BearSSL's P-256 `mul` refuses a scalar longer than the order (32 bytes)
+      # while the generic one takes it; the caller strips the sign byte, so it is stripped here too.
+      while scalar.len > 1 and scalar[0] == 0:
+        scalar.delete(0)
+      var xlen: csize_t
+      let xoff = int(impl.xoff(curve, xlen))
+      let ok = scalar.len > 0 and (block:
+        let r = impl.mul((if point.len > 0: addr point[0] else: noData), csize_t point.len,
+                         addr scalar[0], csize_t scalar.len, curve)
+        r == 1 and point.len >= xoff + int(xlen) and point[xoff ..< xoff + int(xlen)] == shared)
+      t.record(tc["tcId"].getInt, expected, tc["flags"], ok, tc["comment"].getStr)
+  report label & " (" & implName & ")", t
+  result = t.failures.len == 0
+
 suite "Wycheproof":
   test "ECDSA secp256r1 SHA-256, raw r||s (p1363)":
     let doc = loadVectors("ecdsa_secp256r1_sha256_p1363_test.json")
@@ -186,66 +292,16 @@ suite "Wycheproof":
     check t.failures.len == 0
 
   test "HMAC-SHA-256":
-    let doc = loadVectors("hmac_sha256_test.json")
-    var t: Tally
-    for group in doc["testGroups"]:
-      let tagBits = group["tagSize"].getInt
-      if tagBits mod 8 != 0 or tagBits == 0 or tagBits > 256:
-        for _ in group["tests"]:
-          t.skip "tag size is " & $tagBits & " bits"
-        continue
-      let tagLen = tagBits div 8
-      for tc in group["tests"]:
-        let
-          key = unhex(tc["key"].getStr)
-          msg = unhex(tc["msg"].getStr)
-          tag = unhex(tc["tag"].getStr)
-        var
-          kc: HmacKeyContext
-          ctx: HmacContext
-          outBuf: array[32, byte]
-        hmacKeyInit(kc, addr sha256Vtable, (if key.len > 0: unsafeAddr key[0] else: noData), csize_t key.len)
-        hmacInit(ctx, kc, csize_t tagLen)
-        if msg.len > 0:
-          hmacUpdate(ctx, unsafeAddr msg[0], csize_t msg.len)
-        let n = int(hmacOut(ctx, addr outBuf[0]))
-        var same = n == tagLen and tag.len == tagLen
-        if same:
-          for i in 0 ..< tagLen:
-            if outBuf[i] != tag[i]: same = false
-        t.record(tc["tcId"].getInt, tc["result"].getStr, tc["flags"], same, tc["comment"].getStr)
-    report "HMAC-SHA-256", t
-    check t.failures.len == 0
+    check runHmac("hmac_sha256_test.json", "HMAC-SHA-256", addr sha256Vtable, 256)
+
+  test "HMAC-SHA-384":
+    check runHmac("hmac_sha384_test.json", "HMAC-SHA-384", addr sha384Vtable, 384)
 
   test "HKDF-SHA-256":
-    let doc = loadVectors("hkdf_sha256_test.json")
-    var t: Tally
-    for group in doc["testGroups"]:
-      for tc in group["tests"]:
-        let
-          ikm = unhex(tc["ikm"].getStr)
-          salt = unhex(tc["salt"].getStr)
-          info = unhex(tc["info"].getStr)
-          okm = unhex(tc["okm"].getStr)
-          size = tc["size"].getInt
-        var
-          hc: HkdfContext
-          outBuf = newSeq[byte](max(size, 1))
-        hkdfInit(hc, addr sha256Vtable, (if salt.len > 0: unsafeAddr salt[0] else: addr hkdfNoSalt),
-                 csize_t salt.len)
-        if ikm.len > 0:
-          hkdfInject(hc, unsafeAddr ikm[0], csize_t ikm.len)
-        hkdfFlip(hc)
-        let n = int(hkdfProduce(hc, (if info.len > 0: unsafeAddr info[0] else: noData), csize_t info.len,
-                                addr outBuf[0], csize_t size))
-        # refused = produced fewer bytes than asked (the limit is 255 times the hash length)
-        var same = n == size and okm.len == size
-        if same:
-          for i in 0 ..< size:
-            if outBuf[i] != okm[i]: same = false
-        t.record(tc["tcId"].getInt, tc["result"].getStr, tc["flags"], same, tc["comment"].getStr)
-    report "HKDF-SHA-256", t
-    check t.failures.len == 0
+    check runHkdf("hkdf_sha256_test.json", "HKDF-SHA-256", addr sha256Vtable)
+
+  test "HKDF-SHA-384":
+    check runHkdf("hkdf_sha384_test.json", "HKDF-SHA-384", addr sha384Vtable)
 
   test "AES-GCM":
     let doc = loadVectors("aes_gcm_test.json")
@@ -361,3 +417,11 @@ suite "Wycheproof":
         t.record(tc["tcId"].getInt, tc["result"].getStr, tc["flags"], ok, tc["comment"].getStr)
     report "X25519", t
     check t.failures.len == 0
+
+  for (curveName, file) in [("P-256", "ecdh_secp256r1_ecpoint_test.json"),
+                            ("P-384", "ecdh_secp384r1_ecpoint_test.json"),
+                            ("P-521", "ecdh_secp521r1_ecpoint_test.json")]:
+    test "ECDH " & curveName & " (default implementation)":
+      check runEcdh(file, "ECDH " & curveName, "default", ecGetDefault())
+    test "ECDH " & curveName & " (br_ec_prime_i31)":
+      check runEcdh(file, "ECDH " & curveName, "prime_i31", addr ecPrimeI31)
