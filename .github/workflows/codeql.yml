@@ -1,0 +1,50 @@
+name: CodeQL
+
+# Static analysis (SAST) with CodeQL: the C code of the submodule bearssl/csources (built by its own
+# Makefile) and the workflows of this repository. CodeQL has no Nim extractor, so the Nim wrapper
+# is covered by the compiler's checks, the sanitizer runs and the tests (see tests/ and ci.yml).
+# Results go to code scanning. A finding is mended in the code, never switched off.
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  schedule:
+    - cron: "47 4 * * 3"
+  workflow_dispatch:
+
+permissions: read-all
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      security-events: write # results to code scanning
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            build-mode: none
+          - language: c-cpp
+            build-mode: manual
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+      - name: Build the C library
+        if: matrix.language == 'c-cpp'
+        run: make -C bearssl/csources lib
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:${{ matrix.language }}"
