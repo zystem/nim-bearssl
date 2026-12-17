@@ -1,7 +1,8 @@
 ## Runs the Wycheproof vectors (tests/wycheproof/, pinned in tests/wycheproof/LOCK) against the
 ## wrapper: ECDSA P-256 (raw r||s, both this fork's patched verify and BearSSL's own, and DER),
-## HMAC and HKDF with SHA-256 and SHA-384, AES-GCM, ChaCha20-Poly1305, X25519, and raw ECDH on
-## P-256, P-384 and P-521 (the default implementation and br_ec_prime_i31).
+## HMAC and HKDF with SHA-256 and SHA-384, AES-GCM, AES-CCM, ChaCha20-Poly1305, X25519, raw ECDH on
+## P-256, P-384 and P-521 (the default implementation and br_ec_prime_i31), ECDSA verification on
+## P-384 and P-521, RSA signatures (PKCS#1 v1.5 and PSS, 2048 to 4096 bits) and ML-KEM-768.
 ##
 ## `valid` must succeed and `invalid` must be refused. `acceptable` needs a decision recorded in
 ## `decisions` below for each of its flags; a vector with none fails the run (never a silent pass).
@@ -10,7 +11,7 @@
 
 import std/[json, os, sets, strutils, tables]
 import unittest2
-import ../bearssl/[hash, hmac, kdf, ec, secp256r1_verify, aead, blockx]
+import ../bearssl/[hash, hmac, kdf, ec, secp256r1_verify, aead, blockx, rsa, kem]
 
 {.used.}
 
@@ -40,8 +41,30 @@ const stockDerDeviations = toHashSet([6, 8, 84, 128])
 # (Wycheproof "0 size IV is not valid", invalid). Reported to the BearSSL project.
 const gcmDeviations = toHashSet([311, 312, 313, 314, 315, 316])
 
+# Known deviations of BearSSL's own ECDSA verifiers on P-384/P-521, by file: the same two kinds as on
+# P-256 above. DER: a missing leading 0 of r or s ("MissingZero"), a long-form length of the
+# sequence, and r or s with leading zeros. Raw: a signature of the wrong size whose halves are
+# padded with zeros ("incorrect size of signature"). Each must still deviate.
+const
+  rawDeviations = {
+    "ecdsa_secp384r1_sha384_p1363_test.json": toHashSet([153, 155, 157, 159, 161, 163, 173, 175, 177, 179]),
+    "ecdsa_secp384r1_sha512_p1363_test.json": toHashSet([191, 193, 195, 197, 199, 201, 211, 213, 215, 217]),
+    "ecdsa_secp521r1_sha512_p1363_test.json": toHashSet([190, 192, 194, 196, 198, 200, 210, 212, 214, 216]),
+  }.toTable
+  derDeviations = {
+    "ecdsa_secp384r1_sha384_test.json": toHashSet([6, 8, 84, 128]),
+    "ecdsa_secp384r1_sha512_test.json": toHashSet([6, 7, 9, 85, 128]),
+    "ecdsa_secp521r1_sha512_test.json": toHashSet([82, 126]),
+  }.toTable
+
+proc rawKnown(file: string): HashSet[int] = rawDeviations.getOrDefault(file)
+proc derKnown(file: string): HashSet[int] = derDeviations.getOrDefault(file)
+
+# Known deviations of BearSSL's RSA verification, by file (filled from what the vectors show).
+const rsaDeviations = initTable[string, HashSet[int]]()
+
 # Decisions on `acceptable` vectors: flag -> whether the wrapper must accept (a vector with several
-# flags is accepted only if every decided flag says so). Only X25519 has such vectors: Wycheproof
+# flags is accepted only if every decided flag says so). X25519 and the RSA MissingNull vector have them: Wycheproof
 # calls every one `acceptable` because RFC 7748 lets an implementation refuse low-order points and
 # an all-zero shared secret. BearSSL's c25519 multiplication does the computation of RFC 7748 and
 # returns the result, so the decision is to accept, and to give the shared value Wycheproof lists.
@@ -49,6 +72,10 @@ const decisions = {
   "Ktv": true, "Twist": true, "SpecialPublicKey": true, "SmallPublicKey": true,
   "LowOrderPublic": true, "ZeroSharedSecret": true, "NonCanonicalPublic": true,
   "EdgeCaseShared": true, "EdgeCaseMultiplication": true,
+  # RSA PKCS#1 v1.5: a DigestInfo whose AlgorithmIdentifier has no NULL parameters (RFC 8017 allows
+  # only the NULL form when making a signature, and Wycheproof leaves the choice to a verifier).
+  # BearSSL's br_rsa_pkcs1_vrfy accepts both forms on purpose, so the decision is to accept.
+  "MissingNull": true,
 }.toTable
 
 proc unhex(s: string): seq[byte] =
@@ -109,6 +136,25 @@ proc sha256(data: openArray[byte]): array[32, byte] =
   if data.len > 0:
     sha256Update(ctx, unsafeAddr data[0], uint data.len)
   sha256Out(ctx, addr result[0])
+
+proc digest(name: string, data: openArray[byte]): seq[byte] =
+  ## SHA-2 of `data` through the wrapper ("SHA-256", "SHA-384" or "SHA-512").
+  let p = if data.len > 0: unsafeAddr data[0] else: noData
+  case name
+  of "SHA-256":
+    var ctx: Sha256Context
+    result = newSeq[byte](32)
+    sha256Init(ctx); sha256Update(ctx, p, csize_t data.len); sha256Out(ctx, addr result[0])
+  of "SHA-384":
+    var ctx: Sha384Context
+    result = newSeq[byte](48)
+    sha384Init(ctx); sha384Update(ctx, p, csize_t data.len); sha384Out(ctx, addr result[0])
+  of "SHA-512":
+    var ctx: Sha512Context
+    result = newSeq[byte](64)
+    sha512Init(ctx); sha512Update(ctx, p, csize_t data.len); sha512Out(ctx, addr result[0])
+  else:
+    doAssert false, "unknown hash " & name
 
 var lock: Table[string, string]
 var lockLoaded = false
@@ -196,6 +242,216 @@ proc runHkdf(file, label: string, vtable: ptr HashClass): bool =
   report label, t
   result = t.failures.len == 0
 
+
+proc runEcdsa(file, label: string, raw: bool): bool =
+  ## ECDSA verification on P-256/384/521 through the default implementation (`raw`: r||s, else DER).
+  ## BearSSL's own verifiers, not this fork's P-256 one (that has its own test above).
+  let doc = loadVectors(file)
+  var t: Tally
+  for group in doc["testGroups"]:
+    let curve = case group["publicKey"]["curve"].getStr
+      of "secp256r1": cint(EC_secp256r1)
+      of "secp384r1": cint(EC_secp384r1)
+      of "secp521r1": cint(EC_secp521r1)
+      else: cint(-1)
+    var q = unhex(group["publicKey"]["uncompressed"].getStr)
+    var pk = EcPublicKey(curve: max(curve, 0), q: addr q[0], qlen: csize_t(q.len))
+    for tc in group["tests"]:
+      if curve < 0:
+        t.skip "curve " & group["publicKey"]["curve"].getStr
+        continue
+      let
+        msg = unhex(tc["msg"].getStr)
+        sig = unhex(tc["sig"].getStr)
+        h = digest(group["sha"].getStr, msg)
+        sigPtr: pointer = if sig.len > 0: unsafeAddr sig[0] else: noData
+        vrfy = if raw: ecdsaVrfyRawGetDefault() else: ecdsaVrfyAsn1GetDefault()
+        ok = vrfy(cast[ConstPtrEcImpl](ecGetDefault()), unsafeAddr h[0], csize_t h.len,
+                  addr pk, sigPtr, csize_t sig.len) == 1
+      t.record(tc["tcId"].getInt, tc["result"].getStr, tc["flags"], ok, tc["comment"].getStr,
+               (if raw: rawKnown(file) else: derKnown(file)))
+  report label, t
+  result = t.failures.len == 0
+
+proc runCcm(file, label: string): bool =
+  let doc = loadVectors(file)
+  var t: Tally
+  for group in doc["testGroups"]:
+    let
+      keyBits = group["keySize"].getInt
+      ivBytes = group["ivSize"].getInt div 8
+      tagBits = group["tagSize"].getInt
+    if keyBits notin [128, 192, 256]:
+      for _ in group["tests"]:
+        t.skip "AES key of " & $keyBits & " bits"
+      continue
+    for tc in group["tests"]:
+      let
+        key = unhex(tc["key"].getStr)
+        iv = unhex(tc["iv"].getStr)
+        aad = unhex(tc["aad"].getStr)
+        msg = unhex(tc["msg"].getStr)
+        ct = unhex(tc["ct"].getStr)
+        tag = unhex(tc["tag"].getStr)
+        tagLen = tagBits div 8
+      var
+        keys: AesCtCtrcbcKeys
+        ctx: CcmContext
+        buf = if ct.len > 0: ct else: @[byte 0]
+      aesCtCtrcbcInit(keys, unsafeAddr key[0], csize_t key.len)
+      ccmInit(ctx, cast[ConstPtrPtrBlockCtrcbcClass](addr keys.vtable))
+      # decrypt and check; ccmReset says 0 for a nonce or tag size that CCM does not allow
+      var ok = ccmReset(ctx, (if iv.len > 0: unsafeAddr iv[0] else: noData), csize_t iv.len,
+                        uint64 aad.len, uint64 ct.len, csize_t tagLen) == 1 and tag.len == tagLen
+      if ok:
+        if aad.len > 0:
+          ccmAadInject(ctx, unsafeAddr aad[0], csize_t aad.len)
+        ccmFlip(ctx)
+        ccmRun(ctx, 0, addr buf[0], csize_t ct.len)
+        ok = ccmCheckTag(ctx, unsafeAddr tag[0]) == 1
+      t.record(tc["tcId"].getInt, tc["result"].getStr, tc["flags"], ok, tc["comment"].getStr)
+      if tc["result"].getStr == "valid" and ok and buf[0 ..< ct.len] != msg:
+        t.failures.add "tcId " & $tc["tcId"].getInt & ": decrypted to another message"
+      if tc["result"].getStr == "valid":
+        var enc = if msg.len > 0: msg else: @[byte 0]
+        var gen: array[16, byte]
+        discard ccmReset(ctx, (if iv.len > 0: unsafeAddr iv[0] else: noData), csize_t iv.len,
+                         uint64 aad.len, uint64 msg.len, csize_t tagLen)
+        if aad.len > 0:
+          ccmAadInject(ctx, unsafeAddr aad[0], csize_t aad.len)
+        ccmFlip(ctx)
+        ccmRun(ctx, 1, addr enc[0], csize_t msg.len)
+        discard ccmGetTag(ctx, addr gen[0])
+        if enc[0 ..< msg.len] != ct or gen[0 ..< tagLen] != tag:
+          t.failures.add "tcId " & $tc["tcId"].getInt & ": encryption gave another ciphertext or tag"
+  report label, t
+  result = t.failures.len == 0
+
+proc stripZeros(b: seq[byte]): seq[byte] =
+  ## A Wycheproof integer is signed: a leading 00 when the top bit is set. BearSSL wants it without.
+  var i = 0
+  while i < b.len - 1 and b[i] == 0: inc i
+  b[i .. ^1]
+
+proc hashVtable(name: string): ptr HashClass =
+  case name
+  of "SHA-256": addr sha256Vtable
+  of "SHA-384": addr sha384Vtable
+  of "SHA-512": addr sha512Vtable
+  else: nil
+
+# the OID strings of the wrapper are constants: these are variables that have an address
+let
+  oid256 = HASH_OID_SHA256
+  oid384 = HASH_OID_SHA384
+  oid512 = HASH_OID_SHA512
+
+proc hashOid(name: string): ConstPtrByte =
+  case name
+  of "SHA-256": cast[ConstPtrByte](unsafeAddr oid256[0])
+  of "SHA-384": cast[ConstPtrByte](unsafeAddr oid384[0])
+  of "SHA-512": cast[ConstPtrByte](unsafeAddr oid512[0])
+  else: nil
+
+proc runRsa(file, label: string, pss: bool): bool =
+  ## RSA signature verification: PKCS#1 v1.5 (`br_rsa_pkcs1_vrfy` fills in the hash that the
+  ## signature carries, and this compares it with the hash of the message) or PSS. BearSSL's RSA
+  ## code handles moduli of up to 4096 bits.
+  let doc = loadVectors(file)
+  var t: Tally
+  for group in doc["testGroups"]:
+    var n = stripZeros(unhex(group["publicKey"]["modulus"].getStr))
+    var e = stripZeros(unhex(group["publicKey"]["publicExponent"].getStr))
+    var pk = RsaPublicKey(n: addr n[0], nlen: csize_t n.len, e: addr e[0], elen: csize_t e.len)
+    let hashName = group["sha"].getStr
+    for tc in group["tests"]:
+      if group["keySize"].getInt > 4096:
+        t.skip "modulus of " & $group["keySize"].getInt & " bits: BearSSL takes up to 4096"
+        continue
+      let
+        msg = unhex(tc["msg"].getStr)
+        sig = unhex(tc["sig"].getStr)
+        h = digest(hashName, msg)
+        sigPtr = if sig.len > 0: cast[ConstPtrByte](unsafeAddr sig[0]) else: cast[ConstPtrByte](noData)
+      var ok: bool
+      if pss:
+        ok = rsaPssVrfyGetDefault()(sigPtr, csize_t sig.len, hashVtable(hashName),
+               hashVtable(group["mgfSha"].getStr), unsafeAddr h[0], csize_t group["sLen"].getInt,
+               addr pk) == 1
+      else:
+        var got: array[64, byte]
+        ok = rsaPkcs1VrfyGetDefault()(sigPtr, csize_t sig.len, hashOid(hashName), csize_t h.len,
+               addr pk, addr got[0]) == 1 and got[0 ..< h.len] == h
+      t.record(tc["tcId"].getInt, tc["result"].getStr, tc["flags"], ok, tc["comment"].getStr,
+               rsaDeviations.getOrDefault(file))
+  report label, t
+  result = t.failures.len == 0
+
+proc runMlkem(file, label: string): bool =
+  ## ML-KEM-768 of the fork (the key exchange X25519MLKEM768 uses it): key generation from a seed,
+  ## encapsulation with given coins, decapsulation (with implicit rejection), and the modulus check
+  ## of an encapsulation key. The C API takes fixed sizes, so a vector with an input of another
+  ## length cannot be passed to it and is counted as skipped, with the reason.
+  let doc = loadVectors(file)
+  var t: Tally
+  var work = newSeq[byte](MLKEM768_WORK_LEN)
+  let w = addr work[0]
+  for group in doc["testGroups"]:
+    for tc in group["tests"]:
+      let
+        id = tc["tcId"].getInt
+        expected = tc["result"].getStr
+        flags = if tc.hasKey("flags"): tc["flags"] else: newJArray()
+        what = if tc.hasKey("comment"): tc["comment"].getStr else: ""
+      template field(name: string): seq[byte] =
+        (if tc.hasKey(name): unhex(tc[name].getStr) else: newSeq[byte]())
+      let
+        seed = field("seed")
+        coins = field("m")
+        ekWant = field("ek")
+        dkWant = field("dk")
+        c = field("c")
+        kWant = field("K")
+      var
+        pk = newSeq[byte](MLKEM768_PUBLIC_LEN)
+        sk = newSeq[byte](MLKEM768_SECRET_LEN)
+        ss = newSeq[byte](MLKEM768_SS_LEN)
+        ct = newSeq[byte](MLKEM768_CT_LEN)
+      if tc.hasKey("seed"):
+        # keygen (file mlkem_768_test and keygen_seed): the seed is the whole input
+        if seed.len != MLKEM768_SEED_LEN:
+          t.skip "the seed is not 64 bytes: the C API takes a fixed size"
+          continue
+        doAssert mlkem768Keygen(w, csize_t work.len, addr pk[0], addr sk[0], unsafeAddr seed[0]) == 1
+        var ok = (ekWant.len == 0 or pk == ekWant) and (dkWant.len == 0 or sk == dkWant)
+        if c.len > 0:
+          if c.len != MLKEM768_CT_LEN:
+            t.skip "the ciphertext is not 1088 bytes: the C API takes a fixed size"
+            continue
+          let r = mlkem768Decaps(w, csize_t work.len, addr ss[0], unsafeAddr c[0], addr sk[0])
+          ok = ok and r == 1 and ss == kWant
+        t.record(id, expected, flags, ok, what)
+      elif tc.hasKey("m"):
+        # encapsulation with given coins
+        if ekWant.len != MLKEM768_PUBLIC_LEN or coins.len != MLKEM768_COINS_LEN:
+          t.skip "the key or the coins have another size: the C API takes a fixed size"
+          continue
+        let checked = mlkem768CheckPublic(w, csize_t work.len, unsafeAddr ekWant[0]) == 1
+        let r = mlkem768Encaps(w, csize_t work.len, addr ct[0], addr ss[0], unsafeAddr ekWant[0],
+                               unsafeAddr coins[0])
+        let ok = r == 1 and ct == c and ss == kWant
+        t.record(id, expected, flags, ok, what)
+        if checked != (expected == "valid"):
+          t.failures.add "tcId " & $id & ": the modulus check says " & $checked & ", the vector is " & expected
+      elif tc.hasKey("dk"):
+        # decapsulation with an expanded key
+        if dkWant.len != MLKEM768_SECRET_LEN or c.len != MLKEM768_CT_LEN:
+          t.skip "the key or the ciphertext has another size: the C API takes a fixed size"
+          continue
+        let r = mlkem768Decaps(w, csize_t work.len, addr ss[0], unsafeAddr c[0], addr dkWant[0])
+        t.record(id, expected, flags, r == 1 and ss == kWant, what)
+  report label, t
+  result = t.failures.len == 0
 
 proc runEcdh(file, label: string, implName: string, impl: ptr EcImpl): bool =
   ## Raw ECDH through the EC implementation's `mul`: the peer's uncompressed point times the private
@@ -425,3 +681,72 @@ suite "Wycheproof":
       check runEcdh(file, "ECDH " & curveName, "default", ecGetDefault())
     test "ECDH " & curveName & " (br_ec_prime_i31)":
       check runEcdh(file, "ECDH " & curveName, "prime_i31", addr ecPrimeI31)
+
+  test "ECDSA P-384 SHA-384, DER":
+    check runEcdsa("ecdsa_secp384r1_sha384_test.json", "ECDSA P-384 SHA-384 DER", false)
+  test "ECDSA P-384 SHA-384, raw":
+    check runEcdsa("ecdsa_secp384r1_sha384_p1363_test.json", "ECDSA P-384 SHA-384 raw", true)
+  test "ECDSA P-384 SHA-512, DER":
+    check runEcdsa("ecdsa_secp384r1_sha512_test.json", "ECDSA P-384 SHA-512 DER", false)
+  test "ECDSA P-384 SHA-512, raw":
+    check runEcdsa("ecdsa_secp384r1_sha512_p1363_test.json", "ECDSA P-384 SHA-512 raw", true)
+  test "ECDSA P-521 SHA-512, DER":
+    check runEcdsa("ecdsa_secp521r1_sha512_test.json", "ECDSA P-521 SHA-512 DER", false)
+  test "ECDSA P-521 SHA-512, raw":
+    check runEcdsa("ecdsa_secp521r1_sha512_p1363_test.json", "ECDSA P-521 SHA-512 raw", true)
+  test "AES-CCM":
+    check runCcm("aes_ccm_test.json", "AES-CCM")
+
+  test "RSA PKCS#1 v1.5 2048 SHA-256":
+    check runRsa("rsa_signature_2048_sha256_test.json", "RSA PKCS#1 v1.5 2048 SHA-256", false)
+
+  test "RSA PKCS#1 v1.5 2048 SHA-384":
+    check runRsa("rsa_signature_2048_sha384_test.json", "RSA PKCS#1 v1.5 2048 SHA-384", false)
+
+  test "RSA PKCS#1 v1.5 2048 SHA-512":
+    check runRsa("rsa_signature_2048_sha512_test.json", "RSA PKCS#1 v1.5 2048 SHA-512", false)
+
+  test "RSA PKCS#1 v1.5 3072 SHA-256":
+    check runRsa("rsa_signature_3072_sha256_test.json", "RSA PKCS#1 v1.5 3072 SHA-256", false)
+
+  test "RSA PKCS#1 v1.5 3072 SHA-384":
+    check runRsa("rsa_signature_3072_sha384_test.json", "RSA PKCS#1 v1.5 3072 SHA-384", false)
+
+  test "RSA PKCS#1 v1.5 3072 SHA-512":
+    check runRsa("rsa_signature_3072_sha512_test.json", "RSA PKCS#1 v1.5 3072 SHA-512", false)
+
+  test "RSA PKCS#1 v1.5 4096 SHA-256":
+    check runRsa("rsa_signature_4096_sha256_test.json", "RSA PKCS#1 v1.5 4096 SHA-256", false)
+
+  test "RSA PKCS#1 v1.5 4096 SHA-384":
+    check runRsa("rsa_signature_4096_sha384_test.json", "RSA PKCS#1 v1.5 4096 SHA-384", false)
+
+  test "RSA PKCS#1 v1.5 4096 SHA-512":
+    check runRsa("rsa_signature_4096_sha512_test.json", "RSA PKCS#1 v1.5 4096 SHA-512", false)
+
+  test "RSA-PSS 2048 SHA-256":
+    check runRsa("rsa_pss_2048_sha256_mgf1_32_test.json", "RSA-PSS 2048 SHA-256", true)
+
+  test "RSA-PSS 2048 SHA-384":
+    check runRsa("rsa_pss_2048_sha384_mgf1_48_test.json", "RSA-PSS 2048 SHA-384", true)
+
+  test "RSA-PSS 3072 SHA-256":
+    check runRsa("rsa_pss_3072_sha256_mgf1_32_test.json", "RSA-PSS 3072 SHA-256", true)
+
+  test "RSA-PSS 4096 SHA-256":
+    check runRsa("rsa_pss_4096_sha256_mgf1_32_test.json", "RSA-PSS 4096 SHA-256", true)
+
+  test "RSA-PSS 4096 SHA-384":
+    check runRsa("rsa_pss_4096_sha384_mgf1_48_test.json", "RSA-PSS 4096 SHA-384", true)
+
+  test "RSA-PSS 4096 SHA-512":
+    check runRsa("rsa_pss_4096_sha512_mgf1_32_test.json", "RSA-PSS 4096 SHA-512", true)
+
+  test "ML-KEM-768 key generation from a seed":
+    check runMlkem("mlkem_768_keygen_seed_test.json", "ML-KEM-768 keygen")
+  test "ML-KEM-768 (seed, ciphertext, shared key)":
+    check runMlkem("mlkem_768_test.json", "ML-KEM-768 decapsulation from seed")
+  test "ML-KEM-768 encapsulation":
+    check runMlkem("mlkem_768_encaps_test.json", "ML-KEM-768 encapsulation")
+  test "ML-KEM-768 decapsulation key":
+    check runMlkem("mlkem_768_semi_expanded_decaps_test.json", "ML-KEM-768 expanded key")
