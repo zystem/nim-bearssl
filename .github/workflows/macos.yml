@@ -30,7 +30,7 @@ permissions:
 jobs:
   build:
     if: github.event_name != 'schedule' && inputs.release == ''
-    uses: status-im/nimbus-common-workflow/.github/workflows/common.yml@main
+    uses: status-im/nimbus-common-workflow/.github/workflows/common.yml@947fd1141dde37fcb607f50f704792b0c8b67f20 # main on 2026-12-12
     with:
       targets: '["macos-arm64"]'
       test-command: |
