@@ -17,8 +17,8 @@ def main() -> int:
     except ValueError:
         print(f"HOURS is not a number: {raw!r}", file=sys.stderr)
         return 2
-    if not 0 < hours <= 9:
-        print(f"HOURS must be above 0 and at most 9, got {hours}", file=sys.stderr)
+    if not 0 < hours <= 5.5:
+        print(f"HOURS must be above 0 and at most 5.5 (a GitHub-hosted job ends after 6 hours), got {hours}", file=sys.stderr)
         return 2
     env = dict(os.environ, DUDECT_SECONDS=str(int(hours * 3600)))
     return subprocess.run(["nimble", "--useSystemNim", "test_dudect"], env=env, check=False).returncode

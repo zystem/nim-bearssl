@@ -14,8 +14,8 @@ on:
   workflow_dispatch:
     inputs:
       hours:
-        description: "hours of dudect (0 = none)"
-        default: "2"
+        description: "hours of dudect (0 = none; at most 5.5: a GitHub-hosted job ends after 6 hours)"
+        default: "5"
 
 permissions:
   contents: read
@@ -52,7 +52,7 @@ jobs:
   dudect:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.hours != '0')
     runs-on: ubuntu-24.04
-    timeout-minutes: 600
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -66,7 +66,7 @@ jobs:
         run: nimble --useSystemNim install -y --depsOnly
       - name: dudect
         env:
-          HOURS: ${{ inputs.hours || '2' }}
+          HOURS: ${{ inputs.hours || '5' }}
         run: python3 .github/scripts/run_dudect.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

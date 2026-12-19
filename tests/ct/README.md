@@ -11,7 +11,7 @@ constant. What goes out in the clear (ciphertext, tag, signature, a verdict) is 
 | Test | What it finds | Where it runs | Command |
 |---|---|---|---|
 | TIMECOP | a branch or a memory index that depends on the secret (Valgrind memcheck, secret marked undefined) | every pull request, `constant-time.yml`, Linux | `nimble test_timecop` |
-| dudect | a timing difference between a fixed and a random secret (Welch t-test, \|t\| > 10) | once a week and on request, hours, GitHub only | `DUDECT_SECONDS=120 nimble test_dudect` (a smoke test; the long run is the workflow) |
+| dudect | a timing difference between a fixed and a random secret (Welch t-test, \|t\| > 10) | once a week for 5 hours and on request (at most 5.5 hours: a GitHub-hosted job ends after 6), GitHub only | `DUDECT_SECONDS=120 nimble test_dudect` (a smoke test; the long run is the workflow) |
 
 The verdict of both is JUnit XML (`build/junit/ct-timecop.xml`, `build/junit/ct-dudect.xml`), read
 by `tools/check_junit`.
