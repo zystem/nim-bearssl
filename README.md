@@ -50,6 +50,40 @@ nimble install bearssl
 
 `BearSSL` itself is compiled as part of your project - there is no need to install any third-party libraries.
 
+## Quick start
+
+Hash a string with SHA-256 (`hello.nim`):
+
+```nim
+import std/strutils
+import bearssl/hash
+
+var
+  ctx: Sha256Context
+  digest: array[sha256SIZE, byte]
+let msg = "abc"
+sha256Init(ctx)
+sha256Update(ctx, msg.cstring, uint msg.len)
+sha256Out(ctx, addr digest[0])
+var hex = ""
+for b in digest: hex.add b.toHex().toLowerAscii()
+echo hex
+```
+
+```sh
+nim c -r hello.nim
+```
+
+```
+ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+```
+
+(Run on 2026-12-17 with Nim 2.4.0 on Linux amd64; the compiler's own progress lines are cut.) The TLS engine, X.509, RSA, EC and the other modules follow the same pattern: one Nim module for each BearSSL header, and the BearSSL [API documentation](https://www.bearssl.org/apidoc/) describes the functions.
+
+## Documents
+
+[Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Governance](GOVERNANCE.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md) · [docs/](docs/README.md): [architecture](docs/architecture.md), [security](docs/security.md), [security policies](docs/security-policies.md), [releasing](docs/releasing.md), [roadmap](docs/roadmap.md).
+
 ## Developer notes
 
 When updating the library, `regenerate.py` regenerates the RAW ABI files in `bearssl/abi/` from the headers in `bearssl/csources/inc`. Adjustments to the mapping are made in `regenerate.py`, not in the generated files. It reads the declarations from clang's AST as JSON and the macros from the header text; it needs Python 3.8 or later and clang (9 or later, `CLANG=` picks one):
