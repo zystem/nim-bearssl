@@ -13,7 +13,7 @@ Kind of page: **reference** (the rules the project follows). State on 2026-12-17
 ## Dependencies and software composition analysis
 
 - **How they are chosen**: a dependency must be free software with an OSI-approved licence, maintained, and needed. The runtime ones are two: BearSSL (the pinned submodule `bearssl/csources`, our fork, built into the user's program) and Nim itself. The test-only one is `unittest2` (`requires` in `bearssl.nimble`). The CI uses GitHub Actions.
-- **How they are obtained and tracked**: the Nim dependencies are declared in `bearssl.nimble` (a computer-readable list, read by `nimble`); the C code is a submodule pinned to a commit, with each move recorded in `bearssl/csources.versions` and checked by a test; the actions are pinned by commit hash and kept up to date by Dependabot (`.github/dependabot.yml`; Dependabot does not read nimble). A move of the C code is a pull request with its own version.
+- **How they are obtained and tracked**: the Nim dependencies are declared in `bearssl.nimble` (a computer-readable list, read by `nimble`); the C code is a submodule pinned to a commit, with each move recorded in `bearssl/csources.versions` and checked by a test; the actions are pinned by commit hash and kept up to date by Dependabot (`.github/dependabot.yml`; Dependabot does not read nimble). The dependency graph and Dependabot alerts are on since 2026-12-19. A move of the C code is a pull request with its own version.
 - **Threshold for remediation**: a known vulnerability in a dependency that is exploitable through this project is fixed (the dependency updated, or the use removed) within **14 days** when its severity is critical or high, within **60 days** when medium, and in the next release when low. A licence that is not free is removed before the next release.
 - **Before a release** the maintainer checks the open Dependabot and code scanning alerts; a release is not made with an open alert at or above the threshold that is overdue.
 - **Not automated yet** (open work, see [roadmap.md](roadmap.md)): a check of every pull request against a database of vulnerable dependencies for the Nim dependencies, and a generated list of the dependencies of a release (SBOM).
@@ -22,7 +22,7 @@ Kind of page: **reference** (the rules the project follows). State on 2026-12-17
 
 - CodeQL (`codeql.yml`) analyses the C code of the submodule and the workflows on every pull request, on pushes to `master` and weekly; the OpenSSF Scorecard runs weekly. The compiler's own checks (style check as error, warnings) and the sanitizer runs are part of the same gate.
 - **Threshold for remediation**: a finding of severity error (high or critical) is fixed before the change is merged or the release is made; a medium one within 60 days; a false positive is dismissed in code scanning with the reason written there. A finding is never made to go away by switching the check off.
-- The workflow is not a required status check of the branch protection yet; the maintainer reads its result on each pull request before merging. Making it required is open work ([roadmap.md](roadmap.md)).
+- Both CodeQL jobs (`Analyze (actions)`, `Analyze (c-cpp)`) are required status checks of the branch protection of `master` (since 2026-12-19). A finding is mended or dismissed with its reason; the nine alerts of the first run were dismissed on 2026-12-19: seven for DES/3DES that BearSSL offers for legacy use, one deliberate pointer split, one checkout of a release commit (not a pull request).
 
 ## Tests
 
