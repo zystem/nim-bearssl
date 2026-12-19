@@ -52,6 +52,19 @@ else:
   {.passc: "-I\"" & bearIncPath & "\""}
   {.passc: "-I\"" & bearToolsPath & "\""}
 
+# Hardening of the compiled C code (gcc and clang on Linux, macOS and the BSDs): the stack protector
+# for functions with arrays or address-taken locals, format-string checks, and on Linux, in an
+# optimised build, fortified libc calls (_FORTIFY_SOURCE needs optimisation; glibc warns without).
+# The flags apply to every C file of the program that imports bearssl. A user's own
+# `--passC:-fstack-protector-all` and the like still work. Not applied on Windows (MinGW needs
+# libssp for the protector), with MSVC, or on bare metal.
+when (defined(gcc) or defined(clang)) and
+     (defined(linux) or defined(macosx) or defined(bsd)) and
+     not defined(`any`) and not defined(standalone):
+  {.passc: "-fstack-protector-strong -Wformat -Wformat-security".}
+  when defined(linux) and (defined(release) or defined(danger)):
+    {.passc: "-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2".}
+
 template currentSourceDir*(): string =
   # TODO https://github.com/nim-lang/Nim/issues/19558
   # parentDir breaks cross compilation  e.g. from linux to windows

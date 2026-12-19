@@ -1,0 +1,29 @@
+# Developer Certificate of Origin: every commit of a pull request is signed off (`git commit -s`).
+# The check is tools/check_dco.py (its own tests run first); the job `dco` is a required check of
+# master. See CONTRIBUTING.md.
+name: DCO
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dco:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Tests of the check
+        run: python3 -I tools/test_check_dco.py
+      - name: Sign-off of the commits
+        run: python3 -I tools/check_dco.py ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }} --junit build/junit/dco.xml
+      - name: Result (JUnit XML)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dco-junit
+          path: build/junit/dco.xml
+          if-no-files-found: warn

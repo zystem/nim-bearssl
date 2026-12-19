@@ -7,6 +7,8 @@ User-visible changes of `zystem/nim-bearssl`, newest first. Each release also ha
 - **Changed behaviour**: the ECDSA P-256 verify of `bearssl/secp256r1_verify` accepts a raw signature only when it is exactly 64 bytes. Before it took any even length and accepted values padded with leading zeros, which the Wycheproof vectors mark invalid.
 - **Fixed**: the same verify now works on targets without 128-bit integers (32-bit builds, `BR_INT128=0`); valid signatures were refused there before.
 - **Tests and checks** (no change to the library's API): Wycheproof runner for HMAC, HKDF, AES-GCM, AES-CCM, ChaCha20-Poly1305, ECDSA (P-256, P-384, P-521), ECDH, X25519, RSA PKCS#1 v1.5 and PSS, ML-KEM-768; constant-time tests (TIMECOP under Valgrind on each pull request, dudect weekly); CodeQL; OpenSSF Scorecard; the sanitizer run checks for leaks (`test_asan` had `detect_leaks=0` before 2026-12-08).
+- **Hardening**: the C code is compiled with `-fstack-protector-strong -Wformat -Wformat-security` (gcc and clang, Linux, macOS, BSD) and, on Linux in an optimised build, `-D_FORTIFY_SOURCE=2`; see `docs/security.md`. A user's own `_FORTIFY_SOURCE=3` may be lowered to 2 for the library's C files.
+- **Sign-off**: pull requests need a `Signed-off-by` line on each commit (DCO); see CONTRIBUTING.
 - **Documents**: CONTRIBUTING, CODE_OF_CONDUCT, GOVERNANCE, `docs/`.
 
 ## 0.3.1.4 (2026-12-09)

@@ -18,6 +18,7 @@ This is `zystem/nim-bearssl`, a fork of [status-im/nim-bearssl](https://github.c
 - **Documents**: a new function, option or message gets its line in the documentation in the same change. A command in a document comes with what it prints, and a claim that was not run is written as "not run".
 - **License**: by contributing you agree that your work is released under the terms of the project ([LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHEv2](LICENSE-APACHEv2), at the user's option).
 - **Commits**: a short subject that says what changed and why.
+- **Sign-off (Developer Certificate of Origin)**: every commit of a pull request carries a `Signed-off-by: Your Name <you@example.org>` line, which `git commit -s` adds. It says that you wrote the change or have the right to pass it on under the project's licence ([developercertificate.org](https://developercertificate.org/)). The name and email must be the author's or the committer's. The check is [`dco.yml`](.github/workflows/dco.yml) (`tools/check_dco.py`), a required check of `master`; a commit by a bot account (Dependabot) is exempt. To add the line to commits you have already made: `git rebase --signoff master`, then push again.
 
 ## When and how the tests run
 

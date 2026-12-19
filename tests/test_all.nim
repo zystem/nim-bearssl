@@ -1,6 +1,7 @@
 import
   test_brssl,
   test_csources_version,
+  test_hardening,
   test_ec,
   test_hash,
   test_import,
