@@ -1,0 +1,35 @@
+# Statement coverage of the Nim wrapper code (bearssl/*.nim; see tools/coverage.py for what is
+# counted). The job fails when the total is below 80 %, and writes its result as JUnit XML.
+name: Coverage
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: jiro4989/setup-nim-action@ffdfa74c59695df1548c2048caf44dc1c60220a3 # v2.5.2
+        with:
+          nim-version: "2.2.12"
+          repo-token: ${{ github.token }}
+      - name: Dependencies
+        run: nimble --useSystemNim install -y --depsOnly
+      - name: Coverage
+        run: python3 -I tools/coverage.py --threshold 80 --junit build/junit/coverage.xml
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: coverage-junit
+          path: build/junit/coverage.xml
+          retention-days: 30
