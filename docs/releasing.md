@@ -4,7 +4,7 @@ Kind of page: **reference** and **how-to** (the maintainer's steps, and the user
 
 ## Versions
 
-- A release has a unique version `MAJOR.MINOR.PATCH` or `MAJOR.MINOR.PATCH.N` ([Semantic Versioning](https://semver.org) in spirit; the fourth number is the move of the C code: each move of `bearssl/csources` gets its own version). The version is in `bearssl.nimble` (`version`) and in the git tag `v<version>`.
+- A release has a unique version `MAJOR.MINOR.PATCH` or `MAJOR.MINOR.PATCH.N` ([Semantic Versioning](https://semver.org) in spirit; the fourth number is the move of the C code: each move of `bearssl/csources` gets its own version; a release of the wrapper alone raises the third number and adds no line to `bearssl/csources.versions`). The version is in `bearssl.nimble` (`version`) and in the git tag `v<version>`.
 - **What a move of the C code needs**: a new line in `bearssl/csources.versions` (version and BearSSL commit) and the new version in `bearssl.nimble`. `tests/test_csources_version.nim` fails until both agree with the submodule.
 - The list of all releases, newest first: <https://github.com/zystem/nim-bearssl/releases>; the changes: [CHANGELOG.md](../CHANGELOG.md).
 
@@ -23,7 +23,7 @@ A release has **no binary assets**: the library is source, compiled into the use
 A release is identified by the **tag and the commit it points to**, which is a cryptographic hash of the whole tree (and, through the submodule entry, of the C code).
 
 ```sh
-git clone --branch v0.3.1.4 --recurse-submodules https://github.com/zystem/nim-bearssl
+git clone --branch v0.3.2 --recurse-submodules https://github.com/zystem/nim-bearssl
 cd nim-bearssl
 git rev-parse HEAD            # the commit of the tag
 git submodule status          # the commit of the C code; it must be the one in bearssl/csources.versions
@@ -34,10 +34,10 @@ The tag is signed with an SSH key that is registered as the maintainer's signing
 ```sh
 curl -s https://api.github.com/users/zystem/ssh_signing_keys      # the public key(s) of the signer
 # put the key into a file "allowed_signers" as:  <email-or-*> <the key line>
-git -c gpg.ssh.allowedSignersFile=allowed_signers tag -v v0.3.1.4
+git -c gpg.ssh.allowedSignersFile=allowed_signers tag -v v0.3.2
 ```
 
-The signature binds the tag to the key that GitHub lists for the account of the repository owner. It does not say more: the **expected author** is the owner of `zystem/nim-bearssl` (the maintainer, see [GOVERNANCE.md](../GOVERNANCE.md)), and nothing else signs releases. Install by tag, not by branch (`nimble install bearssl@0.3.1.4`, or a `requires "bearssl == 0.3.1.4"`).
+The signature binds the tag to the key that GitHub lists for the account of the repository owner. It does not say more: the **expected author** is the owner of `zystem/nim-bearssl` (the maintainer, see [GOVERNANCE.md](../GOVERNANCE.md)), and nothing else signs releases. Install by tag, not by branch (`nimble install bearssl@0.3.2`, or a `requires "bearssl == 0.3.2"`).
 
 The release has no signed binary, no SBOM and no signed manifest of hashes: it has no binary to sign, and the tag is the manifest (one hash of the tree). A claim of provenance for build outputs would be meaningless for a source release and is not made.
 
