@@ -60,8 +60,10 @@ suite "bearssl/csources.versions":
   test "the last line is the BearSSL commit of bearssl/csources":
     check entries()[^1].commit == recordedCommit()
 
-  test "the last line's version is the version in bearssl.nimble":
-    check entries()[^1].version == nimbleVersion()
+  test "the version in bearssl.nimble is not below the last line's version":
+    # equal when the C code has just moved; above it for a release of the wrapper alone
+    let v = nimbleVersion()
+    check v == entries()[^1].version or newer(v, entries()[^1].version)
 
   test "the checked-out BearSSL is the recorded one":
     # a submodule left at another commit builds other C sources than the package says
