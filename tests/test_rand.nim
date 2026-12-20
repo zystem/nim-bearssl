@@ -60,3 +60,46 @@ suite "random":
 
     check:
       rng.generate(array[1024, byte]) != rng2.generate(array[1024, byte])
+
+  test "empty inputs":
+    # an empty seed, an empty buffer and a zero length do nothing and do not crash
+    var rng = HmacDrbgContext.init(newSeq[byte]())
+    var empty: seq[byte]
+    rng.generate(empty)
+    rng.update(newSeq[byte]())
+    var none: array[0, byte]
+    rng.generate(none)
+    check:
+      empty.len == 0
+      rng.generateBytes(0).len == 0
+      rng.generateBytes(-1).len == 0
+
+  test "generateBytes and the bearssl-named helper":
+    var rng = HmacDrbgContext.init([byte 7])
+    var rng2 = HmacDrbgContext.init([byte 7])
+    let a = rng.generateBytes(32)
+    var b = newSeq[byte](32)
+    hmacDrbgGenerate(rng2, b)
+    check:
+      a.len == 32
+      a == b  # same seed, same stream
+      a != newSeq[byte](32) # probable
+
+  test "update changes the stream and is deterministic":
+    var rng = HmacDrbgContext.init([byte 1])
+    var rng2 = HmacDrbgContext.init([byte 1])
+    var rng3 = HmacDrbgContext.init([byte 1])
+    rng.update([byte 9, 9])
+    rng2.update([byte 9, 9])
+    check:
+      rng.generate(uint64) == rng2.generate(uint64)
+      rng.generate(uint64) != rng3.generate(uint64) # probable
+
+  test "a bool variable is set from one random bit":
+    var rng = HmacDrbgContext.init([byte 3])
+    var seenTrue, seenFalse = false
+    for i in 0 ..< 200:
+      var b: bool
+      rng.generate(b)
+      if b: seenTrue = true else: seenFalse = true
+    check seenTrue and seenFalse
