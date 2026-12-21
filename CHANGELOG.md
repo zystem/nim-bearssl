@@ -4,7 +4,7 @@ User-visible changes of `zystem/nim-bearssl`, newest first. Each release also ha
 
 ## Unreleased (master)
 
-Nothing yet.
+- **Checks**: `scorecard.yml` and `dco.yml` call the shared workflows of zystem/ci v0.1.1 (pinned by hash); `tools/check_dco.py` is gone. The required check is now `dco / Signed-off-by`.
 
 ## 0.3.2 (2026-12-20)
 
