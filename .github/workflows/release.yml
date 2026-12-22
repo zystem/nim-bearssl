@@ -1,0 +1,23 @@
+# The release of the library is only its tag (no files): an annotated tag signed with the
+# maintainer's SSH key (docs/allowed_signers), on master. The checks are the shared workflow of
+# zystem/ci (pinned by commit hash). The tag is made by hand: see docs/releasing.md.
+name: release
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+  release:
+    needs: test
+    permissions:
+      contents: write
+    uses: zystem/ci/.github/workflows/release-library.yml@39804df978e2027b9e4b13363166f47f346b7f17 # v0.1.2
+    with:
+      allowed-signers: docs/allowed_signers

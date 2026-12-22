@@ -13,6 +13,7 @@ Kind of page: **reference** and **how-to** (the maintainer's steps, and the user
 1. The change is merged to `master` through a pull request with all required checks green ([CONTRIBUTING.md](../CONTRIBUTING.md)). The working tree is clean.
 2. The version is raised in `bearssl.nimble` (and `bearssl/csources.versions` for a move of the C code) in that pull request; `CHANGELOG.md` gets its entry in the same change.
 3. The maintainer creates an **annotated tag signed with an SSH key**: `git tag -s v<version> -m "v<version>: <what changed>"`, and pushes it.
+   [`release.yml`](../.github/workflows/release.yml) then runs the tests and calls the shared workflow `release-library.yml` of [zystem/ci](https://github.com/zystem/ci): it fails unless the tag is annotated, signed with a key of [`docs/allowed_signers`](allowed_signers) and on `master`.
 4. The maintainer publishes the **GitHub release** for the tag, with the release notes: what is in it, the BearSSL commit, the security fixes (every fixed vulnerability that has a CVE or a GitHub advisory is named, with the identifier; a release that fixes none says that it fixes none), what was run and what was not.
 5. `macos.yml` builds the latest release on macOS every hour until one run passes and records the result as the commit status `macOS build` ([`.github/workflows/macos.yml`](../.github/workflows/macos.yml)); it is information and never holds a release.
 
