@@ -28,3 +28,24 @@ A vulnerability in a component that this project builds but is **not affected by
 ## What to expect from the software
 
 [docs/security.md](docs/security.md) says what a user can and cannot expect, the threat model and the assurance case. The security policies of the project (secrets, dependencies, static analysis) are in [docs/security-policies.md](docs/security-policies.md).
+
+## Verifying a release
+
+Release tags are signed with the maintainer's SSH key (`git tag -s`), from `v0.3.1.4` on; the earlier tags are not signed. The library is distributed as source: a tag is the release, and there is no binary to sign. The public key is in [docs/allowed_signers](docs/allowed_signers) (key type ed25519, fingerprint `SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`) and in the maintainer's GitHub account as a signing key, so GitHub shows "Verified" on the tag. The release workflow (`.github/workflows/release.yml`) refuses a tag that is not annotated, not signed with a key of that file, or not on `master`. To check one yourself:
+
+```sh
+git -c gpg.ssh.allowedSignersFile=docs/allowed_signers tag -v v0.3.2
+```
+
+It prints (checked on 2026-12-24; the tag message is cut):
+
+```
+Good "git" signature for 10708003+zystem@users.noreply.github.com with ED25519 key SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo
+object b1d6d43bc1974cf88adff772af2d933ecd2f1c98
+type commit
+tag v0.3.2
+tagger andrii.zagriadskyi <10708003+zystem@users.noreply.github.com> 1797810009 +0200
+...
+```
+
+The output must say `Good "git" signature` and show the fingerprint above; compare the fingerprint with the one on the maintainer's GitHub profile, since the file in the repository is only as trustworthy as the repository. A change of the key is announced in the release notes and made in a commit that the previous key signed.
