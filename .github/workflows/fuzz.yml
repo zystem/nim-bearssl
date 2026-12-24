@@ -1,0 +1,58 @@
+name: Fuzz
+
+# libFuzzer targets of fuzz/ (clang, ASan, UBSan, LSan), run by tools/fuzz.py:
+# - pull requests and master: replay the corpus and the saved crashes, then fuzz a few minutes;
+# - weekly: the same for 2 hours on each target. The hours that really ran are in the JUnit file
+#   (attribute `time`) and in the log of each run.
+# The corpus that grew, the crashes, the logs and the JUnit XML are kept as build artifacts. A crash
+# is a fault to mend in the code; its input then goes to fuzz/regression/<target>/.
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  schedule:
+    - cron: "47 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "Fuzzing time for each target, in seconds"
+        required: false
+        default: "180"
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: fuzz ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ github.event_name == 'schedule' && 170 || 40 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [pem, secp256r1]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: clang and the libFuzzer runtime
+        run: sudo apt-get install -y --no-install-recommends clang-18 libclang-rt-18-dev
+      - name: Nim
+        run: python3 tools/install_nim.py
+      - name: Fuzz
+        run: python3 tools/fuzz.py --targets ${{ matrix.target }} --seconds ${{ github.event_name == 'schedule' && 7200 || inputs.seconds || 180 }}
+      - name: Check the result file
+        if: always()
+        run: nim c -r --verbosity:0 --skipParentCfg --skipUserCfg --outdir:build tools/check_junit.nim build/fuzz/junit/fuzz.xml
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: |
+            build/fuzz/junit
+            build/fuzz/corpus
+            build/fuzz/artifacts
+            build/fuzz/*.log
+          retention-days: 30
