@@ -6,7 +6,7 @@
 
 | Member | Role | Access to sensitive resources |
 |---|---|---|
-| `zystem` (the owner of the repository) | maintainer: decides, reviews and merges, makes releases (creates and signs the tag, writes the release notes), answers security reports, holds the settings of the repository (branch protection, security settings, Dependabot, code scanning) and the OpenSSF badge entry | admin of the repository and its settings. The CI has no long-lived secret set ([docs/security-policies.md](docs/security-policies.md)) |
+| `zystem` (the owner of the repository) | maintainer: decides, reviews and merges, makes releases (creates and signs the tag, writes the release notes), answers security reports, holds the settings of the repository (branch protection, security settings, Renovate, code scanning) and the OpenSSF badge entry | admin of the repository and its settings. The CI has no long-lived secret set ([docs/security-policies.md](docs/security-policies.md)) |
 | contributors | anyone who sends a pull request or an issue | none |
 
 This is the complete list of members with access to sensitive resources (as GitHub shows it on 2026-12-17: the owner is the only collaborator). The list is changed in this file when a permission is granted or removed.
