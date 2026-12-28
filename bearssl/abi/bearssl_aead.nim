@@ -37,6 +37,7 @@ type
     y* {.importc: "y".}: array[16, byte]
     j02* {.importc: "j0_2".}: uint32
     jc* {.importc: "jc".}: uint32
+    noIv* {.importc: "no_iv".}: uint32
     countAad* {.importc: "count_aad".}: uint64
     countCtr* {.importc: "count_ctr".}: uint64
 
