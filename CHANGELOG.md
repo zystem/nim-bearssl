@@ -9,6 +9,12 @@ User-visible changes of `zystem/nim-bearssl`, newest first. Each release also ha
 - **Checks and release**: the shared workflows of zystem/ci move to v0.1.2; `release.yml` checks each release tag (annotated, SSH-signed, on `master`) with `release-library.yml` and makes the release without files; `docs/allowed_signers` holds the signing key. Not run: the first real release through it.
 - **Checks**: `scorecard.yml` and `dco.yml` call the shared workflows of zystem/ci v0.1.1 (pinned by hash); `tools/check_dco.py` is gone. The required check is now `dco / Signed-off-by`.
 
+## 0.3.3 (unreleased)
+
+- **C code**: BearSSL moved to `v0.7.0` (commit `073c7fb`, 2026-12-28; its versions are plain `X.Y.Z` from now on). Three security fixes of code that comes from upstream BearSSL, described, with what was and was not run, in BearSSL's [CHANGELOG 0.7.0](https://github.com/zystem/BearSSL/blob/v0.7.0/CHANGELOG.md): (1) ECDSA signing: the nonce length leaked through the loop count in `br_ecdsa_i15_bits2int` and `i31_bits2int`; (2) ALPN on a resumed TLS 1.2 session (server); (3) clang at `-O1` and above turned masks into branches on secrets (a barrier in `src/inner.h`; BearSSL measured about 4 to 5 % slower RSA and 8 % elliptic curves on 2026-12-19, not repeated). **Upgrade** if a program signs with ECDSA, if a TLS 1.2 server uses ALPN and resumes sessions, or if the C code is built with clang.
+- **ABI**: `br_gcm_context` has a new field `no_iv` (`noIv` in `bearssl/abi/bearssl_aead.nim`, made by `regenerate.py`). The size of the object changes, so a program that embeds the object must be rebuilt. An IV of length 0 is still not valid: a context reset with it never accepts a tag.
+- **Tests**: with the new C code every vector that Wycheproof marks invalid and that BearSSL used to accept (raw ECDSA of the wrong size, non-DER signatures, AES-GCM with an empty IV; 0.3.2 recorded them as known deviations) is refused. The tables of known deviations in `tests/test_wycheproof.nim` are empty; the runner still fails when a recorded deviation goes away or a new one appears. Run on 2026-12-28: `tests/test_wycheproof.nim` 41 of 41 passed (debug, refc). The full `nimble test` result is in the pull request.
+
 ## 0.3.2 (2026-12-20)
 
 - **Changed behaviour**: the ECDSA P-256 verify of `bearssl/secp256r1_verify` accepts a raw signature only when it is exactly 64 bytes. Before it took any even length and accepted values padded with leading zeros, which the Wycheproof vectors mark invalid.

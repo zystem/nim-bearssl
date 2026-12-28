@@ -1,6 +1,6 @@
 # Architecture
 
-Kind of page: **explanation** (the high-level design). Valid for version 0.3.2.
+Kind of page: **explanation** (the high-level design). Valid for version 0.3.3.
 
 ## What it is made of
 

@@ -28,34 +28,19 @@ type
     skipReasons: Table[string, int]
     failures: seq[string]
 
-# BearSSL's br_ecdsa_vrfy_raw takes a raw signature of any even length and accepts r and s padded
-# with leading zeros (Wycheproof: "incorrect size of signature", invalid). This fork's own
-# secp256r1_i31_vrfy_raw refuses them, and is tested without a table.
-const stockRawDeviations = toHashSet([121, 123, 125, 127, 129, 131, 133, 135, 145, 147, 149, 151])
-
-# BearSSL's DER decoder (br_ecdsa_asn1_to_raw) accepts some non-DER encodings: a missing leading 0
-# of s (6), a long-form length of the sequence (8), and r or s with leading zeros (84, 128).
-const stockDerDeviations = toHashSet([6, 8, 84, 128])
-
-# BearSSL's br_gcm_reset takes an IV of length 0 and gives a result; GCM needs at least one byte
-# (Wycheproof "0 size IV is not valid", invalid). Reported to the BearSSL project.
-const gcmDeviations = toHashSet([311, 312, 313, 314, 315, 316])
-
-# Known deviations of BearSSL's own ECDSA verifiers on P-384/P-521, by file: the same two kinds as on
-# P-256 above. DER: a missing leading 0 of r or s ("MissingZero"), a long-form length of the
-# sequence, and r or s with leading zeros. Raw: a signature of the wrong size whose halves are
-# padded with zeros ("incorrect size of signature"). Each must still deviate.
+# Known deviations of BearSSL from the Wycheproof vectors, by kind. Since BearSSL v0.7.0
+# (2026-12-28, bearssl/csources 073c7fb) there are none: that release made the raw ECDSA verifier
+# refuse a signature of the wrong size, the DER decoder refuse non-DER encodings, and
+# br_gcm_reset refuse an IV of length 0. Before it these tables held: raw (P-256 tcId 121-151,
+# P-384 and P-521 by file), DER (a missing leading 0, a long-form length, leading zeros) and GCM
+# (tcId 311-316). The tables stay, empty, so that a new deviation has to be recorded here with its
+# reason; a recorded deviation that goes away fails the run ("a known deviation is gone").
 const
-  rawDeviations = {
-    "ecdsa_secp384r1_sha384_p1363_test.json": toHashSet([153, 155, 157, 159, 161, 163, 173, 175, 177, 179]),
-    "ecdsa_secp384r1_sha512_p1363_test.json": toHashSet([191, 193, 195, 197, 199, 201, 211, 213, 215, 217]),
-    "ecdsa_secp521r1_sha512_p1363_test.json": toHashSet([190, 192, 194, 196, 198, 200, 210, 212, 214, 216]),
-  }.toTable
-  derDeviations = {
-    "ecdsa_secp384r1_sha384_test.json": toHashSet([6, 8, 84, 128]),
-    "ecdsa_secp384r1_sha512_test.json": toHashSet([6, 7, 9, 85, 128]),
-    "ecdsa_secp521r1_sha512_test.json": toHashSet([82, 126]),
-  }.toTable
+  stockRawDeviations = initHashSet[int]()
+  stockDerDeviations = initHashSet[int]()
+  gcmDeviations = initHashSet[int]()
+  rawDeviations = initTable[string, HashSet[int]]()
+  derDeviations = initTable[string, HashSet[int]]()
 
 proc rawKnown(file: string): HashSet[int] = rawDeviations.getOrDefault(file)
 proc derKnown(file: string): HashSet[int] = derDeviations.getOrDefault(file)

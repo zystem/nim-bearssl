@@ -42,7 +42,7 @@ Out of scope: attacks on the program that uses the library; the host's compiler 
 
 The claim: *the bindings do not weaken the security of BearSSL, and the project's own code and delivery do not add a way in.* The argument, and where each part is checked:
 
-1. **The C code is what upstream's fork published.** Evidence: the submodule pin and `tests/test_csources_version.nim`; the fork's own release `v0.6.1-tls13.4` (and its later tags) named in each release note.
+1. **The C code is what upstream's fork published.** Evidence: the submodule pin and `tests/test_csources_version.nim`; the fork's own release `v0.7.0` (before it `v0.6.1-tls13.4`; later tags too) named in each release note.
 2. **The bindings are generated, not hand-written, for the raw API.** Evidence: `regenerate.py` and the CI job `Regenerate`; the 1075 declarations were compared one by one with the previous generator on 2026-12-09 (see README).
 3. **The primitives behave as the standard says.** Evidence: Wycheproof (above). Gap: algorithms that BearSSL supports and Wycheproof has no vectors for in this runner (RSA 8192 is not supported by BearSSL; SHA-3 and SHAKE variants, ML-KEM-512/1024, HPKE were not run).
 4. **No secret-dependent timing in the tested primitives.** Evidence: TIMECOP and dudect, with a control that must show a leak (a test that cannot see a leak fails). Gap: listed in "cannot expect".
