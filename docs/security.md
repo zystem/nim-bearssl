@@ -49,7 +49,7 @@ The claim: *the bindings do not weaken the security of BearSSL, and the project'
 5. **No memory-safety fault is found in the tested paths.** Evidence: the sanitizer run on Linux amd64, Linux arm64 and Windows amd64 (not i386, where `test_asan` does not run), CodeQL. Gap: fuzzing, and anything the tests do not reach.
 6. **The delivery is not tampered with.** Evidence: signed tags (SSH) and the pinned build inputs ([releasing.md](releasing.md)). Gap: the release has no signed binary assets or SBOM, because it has no binary assets: a user takes the source by tag.
 
-Residual risks, stated plainly: one maintainer ([GOVERNANCE.md](../GOVERNANCE.md)); the TLS 1.3 code of the fork is young and experimental; the gaps above.
+Residual risks, stated plainly: two maintainers, one of whom writes nearly all the code and the other has write access only, so the settings and the security reports stay with the owner ([GOVERNANCE.md](../GOVERNANCE.md)); the TLS 1.3 code of the fork is young and experimental; the gaps above.
 
 ## Secure design principles that the project follows
 
