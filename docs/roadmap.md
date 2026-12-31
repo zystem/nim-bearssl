@@ -1,6 +1,6 @@
 # Roadmap
 
-Kind of page: **explanation** (what the project intends to do and not to do). Written 2026-12-17 for the next twelve months, to 2027-12. Dates are intentions, not promises; one maintainer ([GOVERNANCE.md](../GOVERNANCE.md)).
+Kind of page: **explanation** (what the project intends to do and not to do). Written 2026-12-17 for the next twelve months, to 2027-12. Dates are intentions, not promises; two maintainers, one of whom writes nearly all the code and the other has write access since 2026-12-23 ([GOVERNANCE.md](../GOVERNANCE.md)).
 
 ## Will do
 
