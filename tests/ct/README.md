@@ -10,8 +10,8 @@ constant. What goes out in the clear (ciphertext, tag, signature, a verdict) is 
 
 | Test | What it finds | Where it runs | Command |
 |---|---|---|---|
-| TIMECOP | a branch or a memory index that depends on the secret (Valgrind memcheck, secret marked undefined) | every pull request, `constant-time.yml`, Linux | `nimble test_timecop` |
-| dudect | a timing difference between a fixed and a random secret (Welch t-test, \|t\| > 10) | once a week for 5 hours and on request (at most 5.5 hours: a GitHub-hosted job ends after 6), GitHub only | `DUDECT_SECONDS=120 nimble test_dudect` (a smoke test; the long run is the workflow) |
+| TIMECOP | a branch or a memory index that depends on the secret (Valgrind memcheck, secret marked undefined) | every pull request, `constant-time.yml`, Linux | `nimble test_timecop` (needs Valgrind with its headers), or in the CI image: `python3 -I tools/nim_docker.py timecop` |
+| dudect | a timing difference between a fixed and a random secret (Welch t-test, \|t\| > 10) | once a week for 5 hours and on request (at most 5.5 hours: a GitHub-hosted job ends after 6), GitHub only | `DUDECT_SECONDS=120 nimble test_dudect` (a smoke test; the long run is the workflow); in the CI image: `HOURS=0.02 python3 -I tools/nim_docker.py dudect` |
 
 The verdict of both is JUnit XML (`build/junit/ct-timecop.xml`, `build/junit/ct-dudect.xml`), read
 by `tools/check_junit`.
@@ -37,3 +37,5 @@ RSA private operations, other curves, AES with the table-based (`aes_big`, `aes_
 the 64-bit/SSE/hardware variants (only the portable constant-time ones are called), and the
 caller-side comparison of tags (the wrapper has none). dudect on a shared GitHub runner is noisy;
 a case over the limit fails the run and is reported with its t and measurement count.
+
+The CI jobs `constant-time.yml` (TIMECOP and dudect) and `coverage.yml` run in the Nim image of [zystem/nim-pkg](https://github.com/zystem/nim-pkg) (`.github/nim/Dockerfile`: the image by digest, with Valgrind, its headers and Python added), through `tools/nim_docker.py`. The Nim version is written in that one file and Renovate updates it. Run on 2027-01-01 on Linux amd64 in that image (Nim 2.4.4, gcc 14.2, Valgrind 3.25.1): TIMECOP 10 cases, 0 failed; dudect 0.02 hours, 10 cases, 0 failed; coverage 82.7 %.
