@@ -2,6 +2,10 @@
 
 User-visible changes of `zystem/nim-bearssl`, newest first. Each release also has release notes on <https://github.com/zystem/nim-bearssl/releases> that say what was run and what was not. The project fixes no vulnerability with a CVE or advisory so far (none published on 2026-12-17); a release that does will name it here and in its notes.
 
+## Unreleased (master)
+
+- **CI**: `constant-time.yml` (TIMECOP, dudect) and `coverage.yml` take Nim from the image of zystem/nim-pkg (`.github/nim/Dockerfile`, by digest, run through `tools/nim_docker.py`) instead of `setup-nim-action`, which downloads it from nim-lang.org. Not changed yet: the build matrix of `ci.yml` and `macos.yml` (a shared workflow of Nimbus that downloads Nim) and the hourly macOS release job (`brew install nim`); nim-pkg has no macOS, i386 or Windows Nim.
+
 ## 0.3.3 (2026-12-30)
 
 - **C code**: BearSSL moved to `v0.7.0` (commit `073c7fb`, 2026-12-28; its versions are plain `X.Y.Z` from now on). Three security fixes of code that comes from upstream BearSSL, described, with what was and was not run, in BearSSL's [CHANGELOG 0.7.0](https://github.com/zystem/BearSSL/blob/v0.7.0/CHANGELOG.md): (1) ECDSA signing: the nonce length leaked through the loop count in `br_ecdsa_i15_bits2int` and `i31_bits2int`; (2) ALPN on a resumed TLS 1.2 session (server); (3) clang at `-O1` and above turned masks into branches on secrets (a barrier in `src/inner.h`; BearSSL measured about 4 to 5 % slower RSA and 8 % elliptic curves on 2026-12-19, not repeated). **Upgrade** if a program signs with ECDSA, if a TLS 1.2 server uses ALPN and resumes sessions, or if the C code is built with clang.
