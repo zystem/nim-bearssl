@@ -1,0 +1,21 @@
+# nim-analyzer: the owner's static analyser of Nim code, run on the library's entry file (bearssl.nim
+# imports every module of bearssl/). The shared workflow of zystem/ci (pinned by commit hash; Renovate moves
+# the hash) sends SARIF to code scanning and keeps the JUnit XML as an artifact. A finding is mended in the
+# code: no rule, file or level is switched off. The tests are not analysed (unittest2 would need a deps script).
+name: nim-analyzer
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  nim-analyzer:
+    permissions:
+      contents: read
+      security-events: write
+    uses: zystem/ci/.github/workflows/nim-analyzer.yml@5a16653eef6f69ffbe54e34341fe89508c799501 # v0.1.6
+    with:
+      project: bearssl.nim
